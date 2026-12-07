@@ -1,0 +1,30 @@
+# shield 0.20.0
+# tools: claude
+# roles: architect developer reviewer tester
+# Checksums of the shield files installed here, used by install.sh --update and --uninstall. Do not edit.
+b27b4ad52079758fb730695060f0beb7a4e4c7f04318eada8668aed1e20a153b  .agents/README.md
+387c986c5b52da14bacb96b65427d765bf47e065b5978d26555a9acbb1147cb5  .agents/dispatcher.md
+58978a5f35c44de431f5bbb54d88eb32d4fa2910a8f5eb34d88d16105225e12c  .agents/handoffs.md
+de8fa346857035119f2e14a73f62ddcf98235bd0c4f09f63a7765ea60c168833  .agents/ideas.md
+9ab9d70279b4409b646e7afed69857b9b6986039a82b707d62ce5f84c9e3d389  .agents/job-sources.md
+9dfd24a2cc6be2361efed00b2673f8a6cbeca42a1b4fd2b53d1a82c0a9260344  .agents/jobs.md
+5061b700c3fc3684354ad6978ded450f8b716f250005ae24503de2c41e30af26  .agents/models.md
+93f0b97fe2b5516e524f2b338debc5c14786ddab372746d7678d1fa318e7a3f4  .agents/roles.md
+b8de7cb818fce4105821d9f09e316de4c07693037e5f1913744ad24554733351  .agents/templates/queue.md
+fc08ec980491fb37b488947c6cf3e8dd6edf89dff0818071380f3ae986bb7bf2  .agents/templates/ticket.md
+ca21b3d268925048e7a47ac3d52b4ba5dad0493ccf7bd5ce292dc186b0118ed2  .agents/tickets.md
+05c11f13a8c785397960140d4255d8f626dc9829aeaeb4068b0be738f69f3a5d  .claude/agents/shield-architect.md
+73f0668c2def287ec9180c4f3889ac2f7bf2559a7d213ae33c4026f4e86e80d1  .claude/agents/shield-developer.md
+b00a25dfbf604252d3b825ed0d2435b3e4223cbe8773a0863785700cf19e2217  .claude/agents/shield-reviewer.md
+158ab413d381cc433fea6e3e912bdc79bc957b469c3abd954cc18f5d590ca5eb  .claude/agents/shield-tester.md
+e2c3a4fc5208bcce6ef09d3a98a0741f2cf2805ef740c3bb428224d2d9170232  .claude/hooks/shield-save-report.mjs
+687ea4f5afec133e116bb4c4575f56a46577cbd6672544786843b2113b9fffdd  .claude/skills/shield-idea/SKILL.md
+a057b9d04ef64b8f36bb63d5fed2532880dabb89fcee4237be2c218f26e9eb9c  .claude/skills/shield-init/SKILL.md
+0416e80b703d19ed05cb563068ce97c439bafd1309d5f88772ab3e78c8dfcb54  .claude/skills/shield-jobs/SKILL.md
+c6b1ac103d5bf3088ad84825ef6c1bd70df263803aefa36590db1d3aa3febad5  .claude/skills/shield-plan/SKILL.md
+4df9330e123b608cb8693918ea1a451c668f876a723ca24754aacd294d6a3651  .claude/skills/shield-review/SKILL.md
+40e908eb7f2d7647dd927b59676f67c45c77ea408864c01bff90e5d19b61d1bf  .claude/skills/shield-ticket/SKILL.md
+a6d1997709d5e08134d62a05208cdfabcc2d786eaeb32c5e26725e8b6f24d2db  .claude/skills/shield/SKILL.md
+b3ee9b949af94bc4a2e00cc56a00acd76fc65254e187804ea01b09c7d363f00f  .memory/README.md
+92ef9ccedbc44ca5ed1293408b6842c39f5f289403f65f9a5b1c570091d7b700  .skills/principles.md
+7d502148dbf16ee5d86566c1f56c2dc79f6b0f050af6f48cc97215560f3da719  .skills/registry.md

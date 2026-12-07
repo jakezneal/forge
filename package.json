@@ -1,0 +1,71 @@
+{
+    "name": "@jakezneal/forge",
+    "version": "0.1.0",
+    "description": "CLI and library that sets up my frequently used tools and configs in any given codebase",
+    "keywords": [
+        "cli",
+        "ai",
+        "agents",
+        "claude",
+        "agents-md",
+        "skills",
+        "scaffolding"
+    ],
+    "license": "MIT",
+    "homepage": "https://github.com/jakezneal/forge#readme",
+    "bugs": "https://github.com/jakezneal/forge/issues",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/jakezneal/forge.git",
+        "directory": "forge"
+    },
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.mts",
+            "default": "./dist/index.mjs"
+        }
+    },
+    "main": "./dist/index.mjs",
+    "module": "./dist/index.mjs",
+    "types": "./dist/index.d.mts",
+    "bin": {
+        "forge": "./dist/cli.mjs"
+    },
+    "files": [
+        "dist",
+        "templates",
+        "CHANGELOG.md"
+    ],
+    "engines": {
+        "node": ">=22.13.0"
+    },
+    "scripts": {
+        "build": "tsdown src/index.ts src/cli.ts --unbundle --dts",
+        "clean": "rm -rf node_modules && rm -rf dist",
+        "format": "prettier --write \"**/*.{ts,md,json}\"",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint . --max-warnings 0",
+        "test": "vitest run",
+        "prepack": "pnpm build",
+        "play": "jiti ./src/cli.ts"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "dependencies": {
+        "@clack/prompts": "^1.9.0",
+        "@jakezneal/cli-kit": "^0.1.0",
+        "citty": "^0.2.2"
+    },
+    "devDependencies": {
+        "@jakezneal/prettier-config": "^0.2.0",
+        "@types/node": "^26.6.11",
+        "jiti": "^2.7.0",
+        "prettier": "^3.10.2",
+        "prettier-plugin-organize-imports": "^4.3.0",
+        "tsdown": "^0.23.8",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2"
+    }
+}

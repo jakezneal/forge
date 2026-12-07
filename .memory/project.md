@@ -1,0 +1,57 @@
+# Project
+
+## Purpose
+
+`forge` is a CLI and library that sets up the maintainer's frequently used tools and configs in any codebase, such as agent instructions (AGENTS.md), skills and tool configuration. It is published to npm as a public scoped package with a `forge` binary. Its users are the maintainer and anyone who installs the package to scaffold their own projects.
+
+Status (07/12/2026): early scaffold. `package.json`, `tsconfig.json` and the dependencies are in place, but `src/` is empty and there are no tests yet.
+
+## Stack
+
+- Languages: TypeScript (strict, ESM only: `"type": "module"`), compiled with TypeScript 7 (`typescript@^7`)
+- Frameworks: `citty` (CLI command parsing), `@clack/prompts` (interactive prompts), the maintainer's shared `cli-kit` package (prompt wrappers that throw `PROMPT_CANCELLED` / `PROMPT_NEEDS_TERMINAL`, `promptScope`, and `package.json` readers)
+- Platform and hosting: Node.js. `.node-version` pins 26, and `engines` requires >=22.13.0. Distributed as an npm package with public access.
+- Package manager: pnpm (12.x seen locally). A `minimumReleaseAge` policy is active (see `pnpm-workspace.yaml`).
+- Build: `tsdown` (unbundled ESM output to `dist/*.mjs` with `.d.mts` types)
+- Test tools: Vitest 5 (`vitest run`). There is no Vitest config file yet, so the defaults apply.
+- Formatting: Prettier 3 with the maintainer's shared Prettier config and `prettier-plugin-organize-imports`
+- Linting: a `lint` script calls ESLint, but ESLint is not installed and there is no ESLint config.
+
+## Architecture
+
+The intended architecture, based on `package.json`. None of these files exist yet.
+
+- `src/index.ts`: library entry, built to `dist/index.mjs` and `dist/index.d.mts` (the package's `exports["."]`).
+- `src/cli.ts`: CLI entry, built to `dist/cli.mjs` (the `forge` binary in `bin`). Expected flow: `citty` parses the commands, `cli-kit` prompts ask the questions, and the CLI writes tool and config files into the target codebase.
+- `templates/`: files shipped in the package (listed in `files`) that the CLI copies or renders into target codebases.
+- `tsdown` builds with `--unbundle`, so `dist/` mirrors the module structure of `src/`.
+
+## Important paths
+
+- `src/`: all source code. `tsconfig.json` includes only `src`.
+- `src/index.ts`: library entry (planned)
+- `src/cli.ts`: CLI entry and `forge` binary (planned)
+- `templates/`: files the CLI installs into target codebases (planned, published)
+- `dist/`: build output (gitignored, published)
+- `package.json`: the `exports`, `bin`, `files` and `engines` fields define the published package
+- `.prettier.mjs`: Prettier config. Prettier does not auto-discover this filename; see `pitfalls.md`.
+- `pnpm-workspace.yaml`: pnpm settings, including `minimumReleaseAgeExclude`
+
+## High-risk areas
+
+Changes here get the most careful treatment: when shield plans them, the heaviest model scenario in `.agents/models.md`.
+
+- Any code that writes, overwrites or deletes files in the target codebase (the core of `src/cli.ts` and the modules it calls, once they exist): a mistake can destroy a user's existing config or files. Update this entry with real paths once the code exists.
+- `package.json` publishing fields (`exports`, `bin`, `files`, `engines`) and `prepack`: a mistake ships a broken or incomplete package to npm.
+
+## External services
+
+- npm registry: the package is published publicly. Use `pnpm pack` to check the tarball contents locally, and never publish from a shield run.
+
+## Conventions
+
+- Writing: British English (UK spelling, dates as DD/MM/YYYY, currency in £) for agent reports and documentation. User-facing copy follows the product's own locale.
+- Code: ESM only. Strict TypeScript with `noUncheckedIndexedAccess` and `verbatimModuleSyntax` (use `import type` for type-only imports). 4-space indentation in JSON. Prettier formats `ts`, `md` and `json`, and organises imports.
+- Prompts: use the `cli-kit` wrappers rather than `@clack/prompts` directly, so cancellation and a missing terminal are handled consistently.
+- Branch names: `shield/<slug>` for shield runs.
+- Commit messages: Conventional Commits (`feat:`, `fix:`, `chore:` and so on)
