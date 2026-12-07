@@ -5,13 +5,13 @@ Commands verified to work in this project. Mark anything not yet run as `unverif
 ## Setup
 
 ```sh
-pnpm install                 # unverified
+pnpm install                 # verified 07/12/2026
 ```
 
 ## Build
 
 ```sh
-pnpm build                   # unverified; runs tsdown src/index.ts src/cli.ts --unbundle --dts. Fails until both entry files exist
+pnpm build                   # verified 07/12/2026; tsdown writes dist/*.mjs and .d.mts files, and dist/cli.mjs starts with the shebang
 pnpm clean                   # unverified; deletes node_modules and dist
 pnpm pack                    # unverified; runs prepack (pnpm build), then writes a tarball. Use it to check published contents
 ```
@@ -20,17 +20,18 @@ pnpm pack                    # unverified; runs prepack (pnpm build), then write
 
 ```sh
 # full suite:
-pnpm test                    # unverified; vitest run. With no test files, Vitest exits non-zero
+pnpm test                    # verified 07/12/2026; vitest run over test/**/*.test.ts (200 tests in 11 files, about 6 s)
 # single file or test:
-pnpm vitest run src/path/to/file.test.ts      # unverified
+pnpm vitest run test/<file>.test.ts           # verified 07/12/2026
 pnpm vitest run -t "test name"                # unverified
 ```
 
 ## Lint, format and type check
 
 ```sh
-pnpm typecheck               # unverified; tsc --noEmit. Currently fails with TS18003 because src/ is empty
-pnpm exec prettier --check "**/*.{ts,md,json}"   # unverified; check only
+pnpm typecheck               # verified 07/12/2026; tsc --noEmit over src, test and vitest.config.ts
+pnpm exec prettier --check src test vitest.config.ts tsconfig.json   # verified 07/12/2026; check only. The project-wide "**/*.{ts,md,json}" glob fails on 23 shield and agent .md files
+pnpm exec prettier --find-config-path package.json                  # verified 07/12/2026; prints prettier.config.mjs
 pnpm format                  # unverified; prettier --write on ts, md and json. Rewrites files
 pnpm lint                    # unverified; eslint . --max-warnings 0. ESLint is not installed, so this fails
 ```
@@ -40,10 +41,13 @@ pnpm lint                    # unverified; eslint . --max-warnings 0. ESLint is 
 ```sh
 pnpm play                    # unverified; jiti ./src/cli.ts, runs the CLI from source without building
 pnpm play <args>             # unverified; passes arguments to the CLI
-node dist/cli.mjs            # unverified; runs the built CLI after pnpm build
+node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnpm build (--help, --version, add prettier)
 ```
 
 ## Notes
+
+- Run the CLI from source against a scratch project without writing jiti's cache (verified 07/12/2026): from the scratch project, `env -u NODE_ENV -u TEST NO_COLOR=1 JITI_FS_CACHE=false node /Users/jake/Code/personal/forge/node_modules/jiti/lib/jiti-cli.mjs /Users/jake/Code/personal/forge/src/cli.ts add prettier --yes`. Put any fake package manager first on `PATH`.
+- `pnpm typecheck` and `pnpm exec prettier --check <paths>` write nothing to the working tree.
 
 - Node.js 26 per `.node-version` (`engines` requires >=22.13.0). pnpm 12.x is installed locally.
 - No environment variables are needed.

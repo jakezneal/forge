@@ -15,5 +15,5 @@
         "types": ["node"],
         "outDir": "${configDir}/dist"
     },
-    "include": ["src"]
+    "include": ["src", "test", "vitest.config.ts"]
 }

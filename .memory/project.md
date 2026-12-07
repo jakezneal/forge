@@ -4,7 +4,7 @@
 
 `forge` is a CLI and library that sets up the maintainer's frequently used tools and configs in any codebase, such as agent instructions (AGENTS.md), skills and tool configuration. It is published to npm as a public scoped package with a `forge` binary. Its users are the maintainer and anyone who installs the package to scaffold their own projects.
 
-Status (07/12/2026): early scaffold. `package.json`, `tsconfig.json` and the dependencies are in place, but `src/` is empty and there are no tests yet.
+Status (07/12/2026): run 1 of 5 built on branch `shield/forge-tool-installers` (uncommitted): CLI skeleton, shared helpers and `forge add prettier`. Planned next: ESLint, Hola, Primer with agent context, and an all-in-one picker.
 
 ## Stack
 
@@ -34,14 +34,19 @@ The intended architecture, based on `package.json`. None of these files exist ye
 - `templates/`: files the CLI installs into target codebases (planned, published)
 - `dist/`: build output (gitignored, published)
 - `package.json`: the `exports`, `bin`, `files` and `engines` fields define the published package
-- `.prettier.mjs`: Prettier config. Prettier does not auto-discover this filename; see `pitfalls.md`.
+- `prettier.config.mjs`: Forge's own Prettier config (shared `@jakezneal/prettier-config` plus `prettier-plugin-organize-imports`)
+- `src/project/`: shared helpers for target projects (package.json read/write, package-manager detection, safe file writes, install runner)
+- `src/tools/`: the tool registry; one folder per tool (`src/tools/prettier/`)
+- `src/commands/add.ts`: the `forge add <tool...>` command
+- `test/`: Vitest tests on temporary fixture projects; `test/helpers/project.ts` is the fixture helper
+- `vitest.config.ts`: includes `test/**/*.test.ts`
 - `pnpm-workspace.yaml`: pnpm settings, including `minimumReleaseAgeExclude`
 
 ## High-risk areas
 
 Changes here get the most careful treatment: when shield plans them, the heaviest model scenario in `.agents/models.md`.
 
-- Any code that writes, overwrites or deletes files in the target codebase (the core of `src/cli.ts` and the modules it calls, once they exist): a mistake can destroy a user's existing config or files. Update this entry with real paths once the code exists.
+- `src/project/files.ts`, `src/project/package-json.ts` and `src/tools/**`: code that writes, replaces, appends to or deletes files in the target codebase. A mistake can destroy a user's existing config or files.
 - `package.json` publishing fields (`exports`, `bin`, `files`, `engines`) and `prepack`: a mistake ships a broken or incomplete package to npm.
 
 ## External services

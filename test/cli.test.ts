@@ -1,0 +1,325 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { delimiter, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, test } from 'vitest';
+import {
+    cleanupProjects,
+    createProject,
+    readJson,
+    readText,
+    snapshot,
+    tempDir,
+} from './helpers/project';
+
+const posixOnly = test.skipIf(process.platform === 'win32');
+
+const jitiCli = join(
+    dirname(createRequire(import.meta.url).resolve('jiti/package.json')),
+    'lib',
+    'jiti-cli.mjs',
+);
+
+const entry = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+
+const forgeVersion = (
+    JSON.parse(
+        readFileSync(new URL('../package.json', import.meta.url), 'utf-8'),
+    ) as { version: string }
+).version;
+
+/**
+ * A stand-in package manager: logs its arguments and, like a real one, adds
+ * the packages to devDependencies. Exits with FAKE_PM_EXIT when that is set.
+ */
+const fakePackageManager = `#!/usr/bin/env node
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+appendFileSync(process.env.FAKE_PM_LOG, JSON.stringify(args) + '\\n');
+if (process.env.FAKE_PM_EXIT) process.exit(Number(process.env.FAKE_PM_EXIT));
+const manifest = JSON.parse(readFileSync('package.json', 'utf-8'));
+manifest.devDependencies = manifest.devDependencies || {};
+for (const name of args.slice(1).filter((arg) => !arg.startsWith('-'))) {
+    manifest.devDependencies[name] = '^3.0.0';
+}
+writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\\n');
+`;
+
+interface Fake {
+    bin: string;
+    log: string;
+}
+
+const fakeBin = (): Fake => {
+    const bin = tempDir('forge-bin-');
+
+    for (const name of ['pnpm', 'npm']) {
+        writeFileSync(join(bin, name), fakePackageManager);
+        chmodSync(join(bin, name), 0o755);
+    }
+
+    return { bin, log: join(bin, 'calls.log') };
+};
+
+const calls = (fake: Fake): string[][] =>
+    existsSync(fake.log)
+        ? readFileSync(fake.log, 'utf-8')
+              .trim()
+              .split('\n')
+              .map((line) => JSON.parse(line) as string[])
+        : [];
+
+const run = (
+    cwd: string,
+    args: string[],
+    {
+        fake = fakeBin(),
+        env: extra = {},
+    }: { fake?: Fake; env?: Record<string, string> } = {},
+): { status: number | null; output: string; fake: Fake } => {
+    const env: NodeJS.ProcessEnv = { ...process.env };
+
+    delete env.NODE_ENV;
+    delete env.TEST;
+
+    const result = spawnSync(process.execPath, [jitiCli, entry, ...args], {
+        cwd,
+        env: {
+            ...env,
+            ...extra,
+            NO_COLOR: '1',
+            FAKE_PM_LOG: fake.log,
+            PATH: `${fake.bin}${delimiter}${env.PATH ?? ''}`,
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf-8',
+    });
+
+    return {
+        status: result.status,
+        output: `${result.stdout}${result.stderr}`,
+        fake,
+    };
+};
+
+afterEach(cleanupProjects);
+
+describe('help and version (AC1)', () => {
+    posixOnly('forge --help lists the add command', () => {
+        const { status, output } = run(createProject(), ['--help']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('add');
+    });
+
+    posixOnly('forge add --help lists prettier and the flags', () => {
+        const { status, output } = run(createProject(), ['add', '--help']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('prettier');
+        expect(output).toContain('--yes');
+        expect(output).toContain('--force');
+    });
+
+    posixOnly("forge --version prints Forge's version", () => {
+        const { status, output } = run(createProject(), ['--version']);
+
+        expect(status).toBe(0);
+        expect(output.trim()).toBe(forgeVersion);
+    });
+});
+
+describe('tool names (AC2)', () => {
+    posixOnly('an unknown tool exits 1 and changes nothing', () => {
+        const cwd = createProject();
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'nope', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain('Unknown tool "nope". Available: prettier.');
+        expect(snapshot(cwd)).toEqual(before);
+        expect(calls(fake)).toEqual([]);
+    });
+
+    posixOnly('an unknown tool after a known one runs nothing', () => {
+        const cwd = createProject();
+        const before = snapshot(cwd);
+        const { status, fake } = run(cwd, ['add', 'prettier', 'nope', '--yes']);
+
+        expect(status).toBe(1);
+        expect(snapshot(cwd)).toEqual(before);
+        expect(calls(fake)).toEqual([]);
+    });
+
+    posixOnly('no tool prints the add usage and exits 1', () => {
+        const cwd = createProject();
+        const before = snapshot(cwd);
+        const { status, output } = run(cwd, ['add']);
+
+        expect(status).toBe(1);
+        expect(output).toContain('forge add');
+        expect(output).toContain('prettier');
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('a repeated tool runs once', () => {
+        const cwd = createProject();
+        const { status, fake } = run(cwd, [
+            'add',
+            'prettier',
+            'prettier',
+            '--yes',
+        ]);
+
+        expect(status).toBe(0);
+        expect(calls(fake)).toHaveLength(1);
+    });
+});
+
+describe('package.json problems (AC3)', () => {
+    posixOnly('stops without package.json and creates nothing', () => {
+        const cwd = tempDir();
+        const { status, output, fake } = run(cwd, ['add', 'prettier', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            `No package.json in ${cwd}. Run Forge from the project root.`,
+        );
+        expect(snapshot(cwd)).toEqual({});
+        expect(calls(fake)).toEqual([]);
+    });
+
+    posixOnly('stops on a package.json that is not an object', () => {
+        const cwd = createProject({
+            manifest: false,
+            files: { 'package.json': '[]' },
+        });
+        const before = snapshot(cwd);
+        const { status, output } = run(cwd, ['add', 'prettier', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain('not a JSON object');
+        expect(snapshot(cwd)).toEqual(before);
+    });
+});
+
+describe('forge add prettier --yes', () => {
+    posixOnly('sets up a fresh project (AC4)', () => {
+        const cwd = createProject();
+        const { status, output, fake } = run(cwd, ['add', 'prettier', '--yes']);
+
+        expect(status).toBe(0);
+        expect(calls(fake)).toEqual([
+            ['add', '--save-dev', 'prettier', '@jakezneal/prettier-config'],
+        ]);
+        expect(readText(cwd, 'prettier.config.mjs')).toContain(
+            '...sharedConfig,',
+        );
+        expect(readText(cwd, '.prettierignore')).toContain('# Lockfiles');
+        expect(readJson(cwd, 'package.json').scripts).toEqual({
+            format: 'prettier --write .',
+            'format:check': 'prettier --check .',
+        });
+        expect(output).toContain('Created prettier.config.mjs');
+    });
+
+    posixOnly('appends to an existing .prettierignore (AC9)', () => {
+        const cwd = createProject({
+            files: { '.prettierignore': 'yarn.lock\nbun.lock\nbun.lockb\n' },
+        });
+        const { status, output } = run(cwd, ['add', 'prettier', '--yes']);
+
+        expect(status).toBe(0);
+        expect(output).toContain(
+            'Added to .prettierignore: package-lock.json, pnpm-lock.yaml',
+        );
+    });
+
+    posixOnly('reports a second run as already set up (AC14)', () => {
+        const cwd = createProject();
+
+        run(cwd, ['add', 'prettier', '--yes']);
+
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'prettier', '--yes']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('Prettier is already set up');
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('writes nothing when the install fails (AC16)', () => {
+        const cwd = createProject();
+        const before = snapshot(cwd);
+        const { status, output } = run(cwd, ['add', 'prettier', '--yes'], {
+            env: { FAKE_PM_EXIT: '1' },
+        });
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            'Install failed. Run it yourself, then re-run Forge: pnpm add --save-dev prettier @jakezneal/prettier-config',
+        );
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('needs --force to delete a migrated config (AC10)', () => {
+        const cwd = createProject({
+            files: { '.prettierrc.json': '{"semi": false}' },
+        });
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'prettier', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            'Deleting .prettierrc.json needs your OK. Re-run with --force to allow it.',
+        );
+        expect(snapshot(cwd)).toEqual(before);
+        expect(calls(fake)).toEqual([]);
+    });
+
+    posixOnly('migrates with --yes --force (AC10)', () => {
+        const cwd = createProject({
+            files: { '.prettierrc.json': '{"semi": false}' },
+        });
+        const { status, output } = run(cwd, ['add', 'prettier', '-y', '-f']);
+
+        expect(status).toBe(0);
+        expect(output).toContain(
+            'Kept these options from .prettierrc.json as overrides: semi.',
+        );
+        expect(existsSync(join(cwd, '.prettierrc.json'))).toBe(false);
+    });
+});
+
+describe('without a terminal (AC17)', () => {
+    posixOnly('exits 1, says to pass --yes and changes nothing', () => {
+        const cwd = createProject();
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'prettier']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            'Forge needs a terminal to confirm changes. Pass --yes to apply them without asking.',
+        );
+        expect(snapshot(cwd)).toEqual(before);
+        expect(calls(fake)).toEqual([]);
+    });
+
+    // AC17 applies only when there are changes to confirm (user decision on R1).
+    posixOnly('exits 0 when there is nothing to confirm', () => {
+        const cwd = createProject();
+
+        run(cwd, ['add', 'prettier', '--yes']);
+
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'prettier']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('Prettier is already set up');
+        expect(output).not.toContain('Forge needs a terminal');
+        expect(snapshot(cwd)).toEqual(before);
+        expect(calls(fake)).toEqual([]);
+    });
+});
