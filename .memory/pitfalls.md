@@ -99,6 +99,28 @@ Traps future agents and people should avoid. Newest first.
 - **Cause**: `minimumReleaseAge` is 1440 minutes.
 - **How to avoid it**: Use an older version, or list the package under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`.
 - **How to check**: Read `pnpm-workspace.yaml`.
+- In target projects, pnpm 12 adds the too-new version to `minimumReleaseAgeExclude` in a new `pnpm-workspace.yaml` itself (seen with `@jakezneal/hola@1.11.0` before 08/12/2026 12:47 UTC).
+
+### 08/12/2026: `hola init` can't be driven by Forge
+
+- **Symptom**: Without a terminal, `hola init` stops and writes nothing; with one, it can overwrite an existing config, and its output fails `prettier --check`.
+- **Cause**: It takes no flags, overwrites `.hola.config.js` with a plain write, writes no trailing commas or final newline, and importing `@jakezneal/hola` runs its CLI.
+- **How to avoid it**: Write the config from Forge, as `src/tools/hola/` does.
+- **How to check**: `npx hola init < /dev/null` stops with "Can't ask the setup questions without a terminal".
+
+### 08/12/2026: c12 also finds Hola configs with no extension or in index folders
+
+- **Symptom**: Forge misses a Hola config at `.config/.hola`, `.config/.hola/index.js` or `.config/.hola.config/index.js`, creates `.hola.config.js`, and Hola switches to it.
+- **Cause**: c12 3.3.4's resolver (exsolve) tries the exact name, then `<name>.<ext>`, then `<name>/index.<ext>`.
+- **How to avoid it**: List the extension-less names, and count anything at a path (file, folder, symlink) as an existing config.
+- **How to check**: c12's `loadConfig({ name: 'hola', configFile: '.hola.config', cwd })` on a fixture.
+
+### 08/12/2026: Hola's `make:component` path rules
+
+- **Symptom**: A hint like `ui/AppAlert` makes `src/ui/ui/AppAlert/` or `AppAppAlert`.
+- **Cause**: Hola 1.11.1 puts `defaultPath` in front of the whole path and `prefix` in front of the name, and requires two words (two capitals) only when no prefix is in use.
+- **How to avoid it**: Build hints from the settings Forge wrote (see the Hola decision).
+- **How to check**: Run the printed command with `--skipConfirmation` against a Forge-written config.
 
 ## Template
 

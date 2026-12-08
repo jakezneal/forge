@@ -11,6 +11,15 @@ export type {
     EslintConfigResult,
     EslintPlan,
 } from './tools/eslint';
+export { addHola } from './tools/hola';
+export type {
+    AddHolaOptions,
+    AddHolaResult,
+    HolaConfigResult,
+    HolaDefaults,
+    HolaPlan,
+    HolaSettings,
+} from './tools/hola';
 export { addPrettier } from './tools/prettier';
 export type {
     AddPrettierOptions,

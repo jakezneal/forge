@@ -4,7 +4,7 @@
 
 `forge` is a CLI and library that sets up the maintainer's frequently used tools and configs in any codebase, such as agent instructions (AGENTS.md), skills and tool configuration. It is published to npm as a public scoped package with a `forge` binary. Its users are the maintainer and anyone who installs the package to scaffold their own projects.
 
-Status (07/12/2026): runs 1 (Prettier) and 2 (ESLint) are built; run 1 is on main and run 2 is on `shield/forge-eslint`, uncommitted. Still planned: Hola, Primer with agent context, and an all-in-one picker.
+Status (08/12/2026): runs 1 (Prettier) and 2 (ESLint) are built and merged to main; run 3 (Hola) is built on `shield/forge-hola`. Still planned: Primer with agent context, and an all-in-one picker.
 
 ## Stack
 
@@ -36,9 +36,10 @@ The intended architecture, based on `package.json`. None of these files exist ye
 - `package.json`: the `exports`, `bin`, `files` and `engines` fields define the published package
 - `prettier.config.mjs`: Forge's own Prettier config (shared `@jakezneal/prettier-config` plus `prettier-plugin-organize-imports`)
 - `src/project/`: shared helpers for target projects (package.json read/write, package-manager detection, safe file writes, install runner)
-- `src/tools/`: the tool registry (`src/tools/index.ts`; its order is the run order); one folder per tool (`src/tools/prettier/`, `src/tools/eslint/`)
+- `src/tools/`: the tool registry (`src/tools/index.ts`; its order is the run order); one folder per tool (`src/tools/prettier/`, `src/tools/eslint/`, `src/tools/hola/`)
 - `src/project/version.ts`, `src/project/scripts.ts`: shared version-range and npm-script helpers
 - `src/commands/add.ts`: the `forge add <tool...>` command
+- `src/tools/hola/`: the Hola tool: config detection over Hola's 40 c12 lookup paths (`detect.ts`), Forge-asked questions (`ask.ts`), path and prefix validation (`settings.ts`), exclusive-create `.hola.config.js` (`render.ts`)
 - `test/`: Vitest tests on temporary fixture projects; `test/helpers/project.ts` is the fixture helper
 - `vitest.config.ts`: includes `test/**/*.test.ts`
 - `pnpm-workspace.yaml`: pnpm settings, including `minimumReleaseAgeExclude`

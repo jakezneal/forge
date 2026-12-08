@@ -58,6 +58,14 @@ Durable project decisions and why they were made. Newest first.
 - **Consequences**: Glob forms such as `*.lock` aren't recognised, so a redundant line may be added.
 - **Revisit when**: Glob-aware matching is needed.
 
+### 08/12/2026: How `forge add hola` behaves
+
+- **Decision**: Forge never runs `hola init`. It installs `@jakezneal/hola@^1.11.0` when it isn't declared (a declared Hola is never upgraded or version-checked), and adds `"make:component": "hola make:component"` when the name is free. When none of Hola's 40 config paths exists (c12 3.3.4's order: `.hola.config`, `.hola.config.<ext>`, `.config/.hola`, `.config/.hola.<ext>`, `.config/.hola.config`, `.config/.hola.config.<ext>`, `.holarc`), it asks Hola's five questions itself (or uses exact-name detection with `--yes`; tests default on only with Vitest plus Storybook) and exclusive-creates a Prettier-clean `.hola.config.js`. `--yes` stops when no single framework (React or Vue) is detected. The default path is cleaned per segment (each trimmed, empty and `.` dropped) and every check except leading `/` runs on the cleaned value, limited to printable ASCII without quotes, backticks or backslashes (60 chars; prefix `^[A-Z][A-Za-z0-9]{0,19}$`). The first question says "(for Hola)". The make-component hint drops `ui/` when Forge set a default path and `App` when it set a prefix.
+- **Context**: `hola init` has no flags, stops without a terminal, overwrites `.hola.config.js` and writes output the shared Prettier config rejects. Hola prepends `defaultPath` to the whole path and `prefix` to the name.
+- **Alternatives considered**: running `hola init` interactively; changing Hola upstream first; Hola's substring framework detection.
+- **Consequences**: a new Hola option needs a Forge change. Existing configs are never read, so the hint stays `ui/AppAlert` for them.
+- **Revisit when**: Hola gains non-interactive `init` flags, or c12's lookup changes.
+
 ## Template
 
 ### DD/MM/YYYY: Decision title

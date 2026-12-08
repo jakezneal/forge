@@ -144,7 +144,7 @@ describe('tool names (AC2)', () => {
 
         expect(status).toBe(1);
         expect(output).toContain(
-            'Unknown tool "nope". Available: prettier, eslint.',
+            'Unknown tool "nope". Available: prettier, eslint, hola.',
         );
         expect(snapshot(cwd)).toEqual(before);
         expect(calls(fake)).toEqual([]);
@@ -465,4 +465,139 @@ describe('forge add eslint', () => {
         expect(calls(fake)).toEqual([]);
         expect(snapshot(cwd)).toEqual(before);
     });
+});
+
+describe('forge add hola', () => {
+    const hola = '@jakezneal/hola@^1.11.0';
+    const vue = { devDependencies: { vue: '^3.5.0' } };
+
+    posixOnly('forge add --help lists hola (AC1)', () => {
+        const { status, output } = run(createProject(), ['add', '--help']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('prettier, eslint, hola');
+    });
+
+    posixOnly(
+        'runs Prettier before Hola, whatever the order given (AC2)',
+        () => {
+            const cwd = createProject({ manifest: vue });
+            const { status, fake } = run(cwd, [
+                'add',
+                'hola',
+                'prettier',
+                '--yes',
+            ]);
+            const [prettier, holaCall, ...rest] = calls(fake);
+
+            expect(status).toBe(0);
+            expect(prettier?.slice(0, 3)).toEqual([
+                'add',
+                '--save-dev',
+                'prettier',
+            ]);
+            expect(holaCall).toEqual(['add', '--save-dev', hola]);
+            expect(rest).toEqual([]);
+        },
+    );
+
+    posixOnly("doesn't run Hola when Prettier stops (AC2)", () => {
+        const cwd = createProject({
+            manifest: {
+                devDependencies: { vue: '^3.5.0', prettier: '^2.0.0' },
+            },
+        });
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, [
+            'add',
+            'hola',
+            'prettier',
+            '--yes',
+        ]);
+
+        expect(status).toBe(1);
+        expect(output).toContain('Prettier 2.0.0 is installed.');
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('sets up a fresh project (AC4)', () => {
+        const cwd = createProject({ manifest: vue });
+        const { status, output, fake } = run(cwd, ['add', 'hola', '--yes']);
+
+        expect(status).toBe(0);
+        expect(calls(fake)).toEqual([['add', '--save-dev', hola]]);
+        expect(readText(cwd, '.hola.config.js')).toContain(
+            "    framework: 'vue',\n};",
+        );
+        expect(readJson(cwd, 'package.json').scripts).toEqual({
+            'make:component': 'hola make:component',
+        });
+        expect(output).toContain(`Installed with pnpm: ${hola}`);
+        expect(output).toContain('Created .hola.config.js');
+        expect(output).toContain('Added script: make:component');
+        expect(output).toContain(
+            'Make a component with: pnpm make:component ui/AppAlert',
+        );
+    });
+
+    posixOnly('reports a second run as already set up (AC10)', () => {
+        const cwd = createProject({ manifest: vue });
+
+        run(cwd, ['add', 'hola', '--yes']);
+
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'hola', '--yes']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('Hola is already set up');
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly("stops when it can't tell the framework (AC6)", () => {
+        const cwd = createProject({ manifest: {} });
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'hola', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            "Forge couldn't tell whether this is a React or Vue project. Run forge add hola without --yes to choose.",
+        );
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('without a terminal, exits 1 before asking (AC11)', () => {
+        const cwd = createProject({ manifest: vue });
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'hola']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            'Forge needs a terminal to ask how to set up Hola. Pass --yes to use the detected settings.',
+        );
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly(
+        'without a terminal and with a config, needs a terminal to confirm (AC11)',
+        () => {
+            const cwd = createProject({
+                manifest: vue,
+                files: { '.holarc': '' },
+            });
+            const before = snapshot(cwd);
+            const { status, output, fake } = run(cwd, ['add', 'hola']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                'Forge needs a terminal to confirm changes. Pass --yes to apply them without asking.',
+            );
+            expect(output).not.toContain('Forge needs a terminal to ask');
+            expect(calls(fake)).toEqual([]);
+            expect(snapshot(cwd)).toEqual(before);
+        },
+    );
 });

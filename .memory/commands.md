@@ -20,7 +20,7 @@ pnpm pack                    # unverified; runs prepack (pnpm build), then write
 
 ```sh
 # full suite:
-pnpm test                    # verified 07/12/2026; vitest run over test/**/*.test.ts (372 tests in 17 files, about 8-12 s)
+pnpm test                    # verified 08/12/2026; vitest run over test/**/*.test.ts (675 tests in 25 files, about 11-20 s)
 # single file or test:
 pnpm vitest run test/<file>.test.ts           # verified 07/12/2026
 pnpm vitest run -t "test name"                # unverified
@@ -49,6 +49,9 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - Run the CLI from source against a scratch project without writing jiti's cache (verified 07/12/2026): from the scratch project, `env -u NODE_ENV -u TEST NO_COLOR=1 JITI_FS_CACHE=false node /Users/jake/Code/personal/forge/node_modules/jiti/lib/jiti-cli.mjs /Users/jake/Code/personal/forge/src/cli.ts add prettier --yes`. Put any fake package manager first on `PATH`.
 - `pnpm typecheck` and `pnpm exec prettier --check <paths>` write nothing to the working tree.
 - Run the built CLI with a fake package manager: put a script named `pnpm` first on `PATH` that appends `$*` to a log and exits 0, then run `env -u NODE_ENV -u TEST NO_COLOR=1 node /Users/jake/Code/personal/forge/dist/cli.mjs add eslint --yes` from a fixture with a `pnpm-lock.yaml`. Verified 07/12/2026.
+- Drive Hola's five questions plus the confirm in a pseudo-terminal: pipe `sleep 3; \r; sleep 1.5; \r; sleep 1.5; \r; sleep 1.5; <path>\r; sleep 1.5; <prefix>\r; sleep 2; \r` into `script -q /dev/null sh -c 'stty cols 160 rows 50; env -u NODE_ENV -u TEST NO_COLOR=1 node /Users/jake/Code/personal/forge/dist/cli.mjs add hola'`. Verified 08/12/2026.
+- Every Vitest run rewrites `node_modules/.vite/vitest/<hash>/results.json`. Read-only checks can run source through jiti with its file cache off instead. Verified 08/12/2026.
+- In zsh, `${PIPESTATUS[0]}` is empty; run a command on its own to get its exit code.
 - Drive a clack confirm in a pseudo-terminal by piping keys with delays: `(sleep 4; printf '\r'; sleep 40) | script -q /dev/null sh -c 'stty cols 140 rows 50; <cmd>'` (`n` declines). Verified 07/12/2026.
 
 - Node.js 26 per `.node-version` (`engines` requires >=22.13.0). pnpm 12.x is installed locally.
