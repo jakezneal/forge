@@ -1,0 +1,67 @@
+# forge
+
+A CLI and library that sets up my usual tools and configs in any codebase, new or existing. It installs the packages, writes the config files and adds the npm scripts, without overwriting anything you've already written.
+
+## Tools
+
+| Tool       | What Forge sets up                                                                                                                                                                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prettier` | `prettier` and `@jakezneal/prettier-config`, a `prettier.config.mjs` (existing options are kept as overrides), lockfile entries in `.prettierignore`, and `format` / `format:check` scripts                                                     |
+| `eslint`   | `eslint`, `typescript-eslint` and `@jakezneal/eslint-config-basic` (or `-vue` for Vue and Nuxt), plus `typescript` if missing and `eslint-config-prettier` if Prettier is used. Writes `eslint.config.mjs` and adds `lint` / `lint:fix` scripts |
+| `hola`     | `@jakezneal/hola`, a `.hola.config.js` built from a few questions (framework, Storybook, tests, default path, prefix) when no Hola config exists, and a `make:component` script                                                                 |
+
+Coming next: [primer](https://github.com/jakezneal/packages) with agent-gathered context about the codebase, and an all-in-one picker.
+
+## Usage
+
+Run it from the root of a project that has a `package.json`. Forge works with npm, pnpm, yarn and bun, and uses whichever the project's lockfile points to.
+
+```sh
+npx @jakezneal/forge add prettier eslint hola
+```
+
+Forge shows a plan of every change and asks before applying it. Tools always run in the order `prettier`, `eslint`, `hola`, whatever order you type them in.
+
+| Flag            | Effect                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| `--yes`, `-y`   | Apply the changes without asking, using detected settings                                               |
+| `--force`, `-f` | With `--yes`, allow deleting an old Prettier config after moving its options into `prettier.config.mjs` |
+
+### How it treats existing projects
+
+- **Plan, confirm, install, then write.** Packages are installed before any file is written, so a failed install leaves your files untouched.
+- **New files are created only if nothing is there.** Forge never writes through symlinks, and `package.json` is replaced atomically with its formatting, key order and line endings kept.
+- **Existing scripts are kept.** A script is added only when its name is free.
+- **Hand-written configs are left alone.** When Forge can't safely edit a config, it prints the lines to add instead.
+- **Unsupported versions stop the run with nothing changed**, for example Prettier 2, ESLint 8 or 10, or TypeScript 7 with the ESLint configs.
+- **Reruns are safe.** Running Forge again on a project it has set up prints "already set up" and changes nothing.
+
+## Library
+
+Each tool is also available as a function that prints nothing and returns what it did:
+
+```ts
+import { addEslint, addHola, addPrettier } from '@jakezneal/forge';
+
+const result = await addPrettier({ cwd: process.cwd() });
+```
+
+Pass `confirm` to approve the plan, `install` to replace the package manager call (handy in tests), and, for Hola, `answer` to supply the settings.
+
+## Requirements
+
+Node.js 22.13 or later.
+
+## Development
+
+```sh
+pnpm install
+pnpm test        # Vitest on temporary fixture projects
+pnpm typecheck
+pnpm build       # tsdown to dist/
+pnpm play add prettier   # run the CLI from source
+```
+
+## Licence
+
+MIT
