@@ -10,7 +10,15 @@ import {
 import { assertManifestWritable, planScripts } from '../../project/scripts';
 import { detectConfig, type ManualReason } from './detect';
 import { inspectIgnore, type Lockfile } from './ignore';
-import { ORGANIZE_IMPORTS, SHARED_CONFIG } from './render';
+import {
+    mentionedPlugins,
+    offerPlugins,
+    pickPlugins,
+    type PrettierPluginChooser,
+    type PrettierPluginName,
+    type PrettierPluginOffer,
+} from './plugins';
+import { SHARED_CONFIG } from './render';
 import { prettierVersion } from './version';
 
 export const SCRIPTS = {
@@ -48,6 +56,10 @@ export interface PrettierPlan {
     install: InstallCommand | undefined;
     /** The `plugins` for the new config, or for the manual snippet. */
     plugins: string[];
+    /** The plugins Forge offered to add, in order. Empty for `already`. */
+    offeredPlugins: PrettierPluginOffer[];
+    /** The offered plugins chosen, in offer order. */
+    addedPlugins: PrettierPluginName[];
     config: PrettierConfigPlan;
     scripts: { add: ScriptName[]; keep: ScriptName[] };
     ignore: PrettierIgnorePlan;
@@ -92,17 +104,50 @@ const planIgnore = (cwd: string): PrettierIgnorePlan => {
     }
 };
 
+const forceMessage = (
+    config: Extract<PrettierConfigPlan, { kind: 'migrate' }>,
+): string =>
+    config.from.kind === 'package'
+        ? 'Removing the prettier key from package.json needs your OK. Re-run with --force to allow it.'
+        : `Deleting ${config.source} needs your OK. Re-run with --force to allow it.`;
+
+/**
+ * True when Forge would change something other than the plugins: install
+ * Prettier or the shared config, add a script, or create or add to
+ * `.prettierignore`. Matches `hasChanges` in `index.ts`, plugins aside.
+ */
+const changesBesidesPlugins = (
+    basePackages: string[],
+    scripts: { add: ScriptName[] },
+    ignore: PrettierIgnorePlan,
+): boolean =>
+    basePackages.length > 0 ||
+    scripts.add.length > 0 ||
+    ignore.kind === 'create' ||
+    ignore.kind === 'append';
+
 /**
  * Reads the project and works out what `addPrettier` would do. Writes nothing.
  * Throws `ForgeError` when Forge must stop before changing anything.
+ *
+ * Calls `choosePlugins` only when the choice can change something, after
+ * every check that can stop the run. Without it, every offered plugin is
+ * chosen.
+ *
+ * `mayDelete` says whether a migration may delete or remove the old config
+ * (the caller confirms first, or passed --force). When false, a migration
+ * stops with the --force error before `choosePlugins` is called.
  */
-export const planPrettier = (cwd: string): PrettierPlan => {
+export const planPrettier = async (
+    cwd: string,
+    choosePlugins?: PrettierPluginChooser,
+    mayDelete = true,
+): Promise<PrettierPlan> => {
     const { manifest } = readManifest(cwd);
     const dependencies = declaredDependencies(manifest);
 
     checkPrettierVersion(cwd, dependencies);
 
-    const typescript = Object.hasOwn(dependencies, 'typescript');
     const detected = detectConfig(cwd, manifest);
     let config: PrettierConfigPlan;
     let existingPlugins: string[] = [];
@@ -132,21 +177,6 @@ export const planPrettier = (cwd: string): PrettierPlan => {
             config = detected;
     }
 
-    const plugins =
-        config.kind === 'already'
-            ? []
-            : unique([
-                  ...(typescript ? [ORGANIZE_IMPORTS] : []),
-                  ...existingPlugins,
-              ]);
-    const wanted = [
-        'prettier',
-        SHARED_CONFIG,
-        ...(typescript && config.kind !== 'already' ? [ORGANIZE_IMPORTS] : []),
-    ];
-    const packages = wanted.filter(
-        (name) => !Object.hasOwn(dependencies, name),
-    );
     const packageManager = detectPackageManager(cwd, manifest);
     const scripts = planScripts(manifest, SCRIPTS);
     const needsManifestWrite =
@@ -156,6 +186,48 @@ export const planPrettier = (cwd: string): PrettierPlan => {
     if (needsManifestWrite) {
         assertManifestWritable(cwd);
     }
+
+    const ignore = planIgnore(cwd);
+
+    if (config.kind === 'migrate' && !mayDelete) {
+        throw new ForgeError(forceMessage(config));
+    }
+
+    const undeclared = (name: string): boolean =>
+        !Object.hasOwn(dependencies, name);
+    const basePackages = ['prettier', SHARED_CONFIG].filter(undeclared);
+    const offeredPlugins =
+        config.kind === 'already'
+            ? []
+            : offerPlugins({
+                  dependencies,
+                  present:
+                      config.kind === 'manual'
+                          ? mentionedPlugins(cwd, config.sources, manifest)
+                          : existingPlugins,
+              });
+    // A hand-written config is only asked about when the answer can change
+    // something, so a settled project still runs without a terminal.
+    const ask =
+        choosePlugins !== undefined &&
+        offeredPlugins.length > 0 &&
+        (config.kind !== 'manual' ||
+            offeredPlugins.some(({ installed }) => !installed) ||
+            changesBesidesPlugins(basePackages, scripts, ignore));
+    // The chooser gets a copy, so only the names offered here can be installed.
+    const addedPlugins = ask
+        ? pickPlugins(
+              offeredPlugins,
+              await choosePlugins(
+                  offeredPlugins.map((offer) => ({ ...offer })),
+              ),
+          )
+        : offeredPlugins.map(({ name }) => name);
+    const plugins =
+        config.kind === 'already'
+            ? []
+            : unique([...addedPlugins, ...existingPlugins]);
+    const packages = [...basePackages, ...addedPlugins.filter(undeclared)];
 
     return {
         cwd,
@@ -168,9 +240,11 @@ export const planPrettier = (cwd: string): PrettierPlan => {
                   })
                 : undefined,
         plugins,
+        offeredPlugins,
+        addedPlugins,
         config,
         scripts,
-        ignore: planIgnore(cwd),
+        ignore,
         destructive: config.kind === 'migrate',
         needsManifestWrite,
     };

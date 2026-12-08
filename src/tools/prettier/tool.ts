@@ -1,4 +1,5 @@
 import type { Tool } from '../types';
+import { askPlugins } from './ask';
 import { addPrettier } from './index';
 import { describePlan, reportResult } from './report';
 
@@ -11,13 +12,17 @@ export const prettierTool: Tool = {
             await addPrettier({
                 cwd,
                 force,
-                confirm:
-                    confirm &&
-                    ((plan) =>
+                // `confirm` is given only when Forge runs interactively (no
+                // --yes), so it is also the signal to ask which plugins to
+                // add. With --yes, every offered plugin is added.
+                ...(confirm && {
+                    choosePlugins: askPlugins,
+                    confirm: (plan) =>
                         confirm({
                             lines: describePlan(plan),
                             destructive: plan.destructive,
-                        })),
+                        }),
+                }),
             }),
         ),
 };

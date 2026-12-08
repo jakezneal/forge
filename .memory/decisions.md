@@ -74,6 +74,14 @@ Durable project decisions and why they were made. Newest first.
 - **Consequences**: Primer's newer releases (0.3.0 has skills and a reworked schema) need a follow-up run. Merges can drop or reword lines; they're always shown.
 - **Revisit when**: Moving to a newer Primer, or adding Codex as a runner.
 
+### 08/12/2026: Prettier plugins are a pre-ticked multi-select
+
+- **Decision**: `forge add prettier` offers `prettier-plugin-packagejson` and `@ianvs/prettier-plugin-sort-imports` in one multi-select, both pre-ticked, in every project, with default options. `prettier-plugin-organize-imports` is no longer added, and `@prettier/plugin-oxc` isn't offered. A plugin a config already lists or mentions isn't offered, and sort-imports isn't offered when any import sorter is present. The question is asked only for create, migrate and manual configs, after the checks that can stop the run (including the migration consent / `--force` check), and only when the answer can change something. `--yes` and library use without `choosePlugins` add every offered plugin. Shared-config setups are never touched, so reruns stay no-ops; unticking never uninstalls.
+- **Context**: organize-imports does nothing on TypeScript 7 and can't load without TypeScript; sort-imports works on both. Unused imports are left to oxlint's `no-unused-vars`.
+- **Alternatives considered**: organize-imports for TypeScript only with a TS 7 note; offering both sorters; plugin-oxc.
+- **Consequences**: Forge's own `prettier.config.mjs` still uses organize-imports (a no-op on TS 7) until a follow-up switches it.
+- **Revisit when**: organize-imports supports TypeScript 7, or the shared Prettier config gains plugins.
+
 ## Template
 
 ### DD/MM/YYYY: Decision title

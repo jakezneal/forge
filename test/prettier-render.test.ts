@@ -10,6 +10,8 @@ import {
 } from '../src/tools/prettier/render';
 
 const allMissing = [...LOCKFILES];
+const packagejson = 'prettier-plugin-packagejson';
+const sortImports = '@ianvs/prettier-plugin-sort-imports';
 const block =
     '# Lockfiles\npackage-lock.json\npnpm-lock.yaml\nyarn.lock\nbun.lock\nbun.lockb';
 
@@ -34,10 +36,10 @@ export default config;
         );
     });
 
-    test('creates the config with the plugin', () => {
+    test('creates the config with both plugins (AC13)', () => {
         expect(
             renderConfig({
-                plugins: ['prettier-plugin-organize-imports'],
+                plugins: [packagejson, sortImports],
                 overrides: {},
             }),
         ).toBe(
@@ -49,8 +51,34 @@ export default config;
  */
 const config = {
     ...sharedConfig,
-    plugins: ['prettier-plugin-organize-imports'],
+    plugins: [
+        'prettier-plugin-packagejson',
+        '@ianvs/prettier-plugin-sort-imports',
+    ],
 };
+
+export default config;
+`,
+        );
+    });
+
+    test.each([
+        [packagejson, `    plugins: ['prettier-plugin-packagejson'],\n`],
+        [
+            sortImports,
+            `    plugins: ['@ianvs/prettier-plugin-sort-imports'],\n`,
+        ],
+    ])('creates the config with %s alone (AC13)', (plugin, line) => {
+        expect(renderConfig({ plugins: [plugin], overrides: {} })).toBe(
+            `import sharedConfig from '@jakezneal/prettier-config';
+
+/**
+ * @see https://prettier.io/docs/configuration
+ * @type {import('prettier').Config}
+ */
+const config = {
+    ...sharedConfig,
+${line}};
 
 export default config;
 `,
@@ -146,8 +174,11 @@ export default config;
     });
 
     test.each([
-        ['without the plugin', []],
-        ['with the plugin', ['prettier-plugin-organize-imports']],
+        ['without plugins', []],
+        ['with organize-imports', ['prettier-plugin-organize-imports']],
+        ['with packagejson only', [packagejson]],
+        ['with sort-imports only', [sortImports]],
+        ['with both plugins', [packagejson, sortImports]],
     ])(
         'is stable under Prettier with the shared config, %s',
         async (_label, plugins) => {
@@ -228,7 +259,13 @@ describe('manualSnippet', () => {
         );
     });
 
-    test('adds the plugin line in TypeScript projects', () => {
+    test('adds both plugins on one line (AC9)', () => {
+        expect(manualSnippet([packagejson, sortImports])).toBe(
+            "import sharedConfig from '@jakezneal/prettier-config';\n\n...sharedConfig,\nplugins: ['prettier-plugin-packagejson', '@ianvs/prettier-plugin-sort-imports'],",
+        );
+    });
+
+    test('adds the plugin line', () => {
         expect(manualSnippet(['prettier-plugin-organize-imports'])).toBe(
             "import sharedConfig from '@jakezneal/prettier-config';\n\n...sharedConfig,\nplugins: ['prettier-plugin-organize-imports'],",
         );

@@ -143,6 +143,27 @@ Traps future agents and people should avoid. Newest first.
 - **How to avoid it**: Render into a temp folder with a stand-in context; treat the detected name as untrusted text.
 - **How to check**: `src/tools/primer/render.ts`, `detect.ts`.
 
+### 08/12/2026: `prettier-plugin-organize-imports` and TypeScript
+
+- **Symptom**: Imports aren't sorted and no error appears; or, without TypeScript, Prettier can't load the plugin (yarn) or npm/pnpm pull in TypeScript 7.
+- **Cause**: organize-imports 4.3.0 `require('typescript')`s at load and uses the language-service API, which TypeScript 7.0.2 doesn't export (only `lib/version.cjs`); the error is swallowed. This affects Forge's own config.
+- **How to avoid it**: Use `@ianvs/prettier-plugin-sort-imports`, which uses Babel.
+- **How to check**: `DEBUG=1 pnpm exec prettier --stdin-filepath src/x.ts` on unsorted imports.
+
+### 08/12/2026: `@prettier/plugin-oxc` clashes with import sorters
+
+- **Symptom**: organize-imports stops working; npm refuses to install sort-imports alongside it.
+- **Cause**: plugin-oxc makes its `oxc` parser the default for JS/TS, which organize-imports doesn't hook (either plugin order). sort-imports 4.7.1's optional peer is `@prettier/plugin-oxc ^0.0.4 || ^0.1.0`, so npm gives ERESOLVE with 0.2.x.
+- **How to avoid it**: Don't add plugin-oxc.
+- **How to check**: `npm i -D @prettier/plugin-oxc @ianvs/prettier-plugin-sort-imports`.
+
+### 08/12/2026: tsdown drops type re-exports not reachable from `src/index.ts`
+
+- **Symptom**: A type exported from a tool's `index.ts` (for example `PrettierPluginOffer`, `HolaAnswer`) is missing from `dist/index.d.mts`.
+- **Cause**: tsdown's `.d.mts` output keeps only what `src/index.ts` exposes.
+- **How to avoid it**: Export public types from `src/index.ts`.
+- **How to check**: grep `dist/index.d.mts` after `pnpm build`.
+
 ## Template
 
 ### DD/MM/YYYY: Pitfall title

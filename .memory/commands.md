@@ -20,7 +20,7 @@ pnpm pack                    # unverified; runs prepack (pnpm build), then write
 
 ```sh
 # full suite:
-pnpm test                    # verified 08/12/2026; 972 tests in 37 files, about 36 s (fake claude tests spawn Node)
+pnpm test                    # verified 08/12/2026; 1062 tests in 39 files (Prettier plugins branch)
 # single file or test:
 pnpm vitest run test/<file>.test.ts           # verified 07/12/2026
 pnpm vitest run -t "test name"                # unverified
@@ -52,6 +52,8 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - Drive Hola's five questions plus the confirm in a pseudo-terminal: pipe `sleep 3; \r; sleep 1.5; \r; sleep 1.5; \r; sleep 1.5; <path>\r; sleep 1.5; <prefix>\r; sleep 2; \r` into `script -q /dev/null sh -c 'stty cols 160 rows 50; env -u NODE_ENV -u TEST NO_COLOR=1 node /Users/jake/Code/personal/forge/dist/cli.mjs add hola'`. Verified 08/12/2026.
 - Every Vitest run rewrites `node_modules/.vite/vitest/<hash>/results.json`. Read-only checks can run source through jiti with its file cache off instead. Verified 08/12/2026.
 - In zsh, `${PIPESTATUS[0]}` is empty; run a command on its own to get its exit code.
+- In zsh, an empty unquoted variable is dropped from a command's arguments; run expect harnesses under bash with quoted arguments (a misfire once wrote into `dist/cli.mjs`; rebuild if one does).
+- A read-only focused test run: `./node_modules/.bin/vitest run --cache=false --fsModuleCache=false <files>` writes no Vitest cache. Verified 08/12/2026.
 - `/usr/bin/expect` drives clack prompts more reliably than piped sleeps: `set stty_init "cols 160 rows 60"`, `spawn`, match the active glyph (`◆  <message>`), and use `log_file -a` to capture output. Run harness loops under bash (zsh doesn't word-split `$var`). Verified 08/12/2026.
 - To signal Forge's own process in a pty run, start it with `node --import file://<preload.mjs>` where the preload writes `process.pid` to a file. Verified 08/12/2026.
 - In agent shells `grep` may be a function running Claude Code's bundled ugrep; use `command grep` or a Node scan for byte checks (BOMs, control characters).

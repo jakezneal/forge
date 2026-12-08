@@ -22,6 +22,10 @@ export const describePlan = (plan: PrettierPlan): string[] => {
 
     if (config.kind === 'create' || config.kind === 'migrate') {
         lines.push(`Create ${CONFIG_FILE}`);
+
+        if (plan.addedPlugins.length > 0) {
+            lines.push(`Add plugins: ${plan.addedPlugins.join(', ')}`);
+        }
     }
 
     if (config.kind === 'migrate') {
@@ -70,15 +74,23 @@ const notRegularIgnore: ToolMessage = {
     text: `${IGNORE_FILE} isn't a regular file, so Forge left it alone`,
 };
 
+const createdConfig = (result: AddPrettierResult): ToolMessage => ({
+    level: 'success',
+    text:
+        result.plugins.length > 0
+            ? `Created ${CONFIG_FILE} with plugins: ${result.plugins.join(', ')}`
+            : `Created ${CONFIG_FILE}`,
+});
+
 const configMessages = (result: AddPrettierResult): ToolMessage[] => {
     const { config } = result;
 
     switch (config.action) {
         case 'created':
-            return [{ level: 'success', text: `Created ${CONFIG_FILE}` }];
+            return [createdConfig(result)];
         case 'migrated':
             return [
-                { level: 'success', text: `Created ${CONFIG_FILE}` },
+                createdConfig(result),
                 ...(result.overrides.length > 0
                     ? [
                           {
