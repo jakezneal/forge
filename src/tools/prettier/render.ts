@@ -2,7 +2,6 @@ import { LOCKFILES } from './ignore';
 
 export const SHARED_CONFIG = '@jakezneal/prettier-config';
 export const CONFIG_FILE = 'prettier.config.mjs';
-export const ORGANIZE_IMPORTS = 'prettier-plugin-organize-imports';
 
 const IMPORT_LINE = `import sharedConfig from '${SHARED_CONFIG}';`;
 const SPREAD_LINE = '...sharedConfig,';

@@ -13,6 +13,7 @@ import {
     type PrettierPlan,
     type ScriptName,
 } from './plan';
+import type { PrettierPluginChooser } from './plugins';
 import {
     CONFIG_FILE,
     ignoreSuffix,
@@ -31,6 +32,12 @@ export interface AddPrettierOptions {
      * to do. Return false to leave everything unchanged.
      */
     confirm?: (plan: PrettierPlan) => boolean | Promise<boolean>;
+    /**
+     * Picks the Prettier plugins to add from those offered, before `confirm`.
+     * Asked only when the choice can change something. Names that weren't
+     * offered are ignored. Without it, every offered plugin is added.
+     */
+    choosePlugins?: PrettierPluginChooser;
     /** Runs the package manager. Defaults to spawning it. */
     install?: Installer;
 }
@@ -62,6 +69,11 @@ export interface AddPrettierResult {
     scripts: { added: ScriptName[]; kept: ScriptName[] };
     /** Options kept from the old config, by name. */
     overrides: string[];
+    /**
+     * The plugins in the config Forge wrote or the snippet it gave. Empty
+     * when the config already uses the shared config, or the user declined.
+     */
+    plugins: string[];
 }
 
 const hasChanges = (plan: PrettierPlan): boolean =>
@@ -89,11 +101,6 @@ const configResult = (plan: PrettierPlan): PrettierConfigResult => {
             };
     }
 };
-
-const forceMessage = (plan: PrettierPlan): string =>
-    plan.config.kind === 'migrate' && plan.config.from.kind === 'package'
-        ? 'Removing the prettier key from package.json needs your OK. Re-run with --force to allow it.'
-        : `Deleting ${plan.config.kind === 'migrate' ? plan.config.source : 'the old config'} needs your OK. Re-run with --force to allow it.`;
 
 /** What the user must do by hand to finish a migration Forge stopped part-way through. */
 const removeOldSource = (plan: PrettierPlan): string =>
@@ -134,9 +141,16 @@ export const addPrettier = async ({
     cwd = process.cwd(),
     force = false,
     confirm,
+    choosePlugins,
     install = runInstall,
 }: AddPrettierOptions = {}): Promise<AddPrettierResult> => {
-    const plan = planPrettier(cwd);
+    // Without a confirmation or --force, a migration stops in planning,
+    // before the plugin question.
+    const plan = await planPrettier(
+        cwd,
+        choosePlugins,
+        Boolean(confirm) || force,
+    );
 
     const result: AddPrettierResult = {
         packageManager: plan.packageManager,
@@ -146,6 +160,7 @@ export const addPrettier = async ({
         ignore: { action: 'unchanged' },
         scripts: { added: [], kept: [] },
         overrides: [],
+        plugins: plan.config.kind === 'already' ? [] : [...plan.plugins],
     };
 
     if (plan.ignore.kind === 'notRegular') {
@@ -158,15 +173,12 @@ export const addPrettier = async ({
         return result;
     }
 
-    if (plan.destructive && !confirm && !force) {
-        throw new ForgeError(forceMessage(plan));
-    }
-
     if (confirm && !(await confirm(plan))) {
         return {
             ...result,
             config: { action: 'declined' },
             ignore: { action: 'unchanged' },
+            plugins: [],
         };
     }
 
@@ -291,3 +303,4 @@ export const addPrettier = async ({
 };
 
 export type { PrettierPlan } from './plan';
+export type { PrettierPluginOffer } from './plugins';

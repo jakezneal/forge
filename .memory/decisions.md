@@ -2,7 +2,7 @@
 
 Durable project decisions and why they were made. Newest first.
 
-### 07/12/2026: How `forge add eslint` behaves
+### 07/12/2026: How `forge add eslint` behaves (superseded 08/12/2026: `forge add eslint` was removed in favour of `forge add oxlint`)
 
 - **Decision**: Forge installs fixed ranges (`eslint@^9.30.1`, `typescript-eslint@^8.74.0`, `-basic@^0.2.0` or `-vue@^0.4.0`, `typescript@~6.0.0` only when TypeScript is missing, `eslint-config-prettier@^10.1.1` only when Prettier is declared) and writes `eslint.config.mjs` ignoring `dist/`, `build/` and `coverage/`. It stops with nothing changed on ESLint 8 or older (no migration), ESLint 10, TypeScript outside 4.8.4 to 6.0, or `typescript-eslint` other than 8. Old `.eslintrc*` files and the `eslintConfig` key are left alone with a note.
 - **Context**: The shared configs are flat-config and TypeScript-only, with narrow peer ranges.
@@ -12,13 +12,15 @@ Durable project decisions and why they were made. Newest first.
 
 ### 07/12/2026: `forge add` runs tools in registry order
 
+- **Update (08/12/2026)**: the order is now `prettier`, `oxlint`, `hola`, `primer`. Primer runs last so `AGENTS.md` lists the scripts the others add.
+
 - **Decision**: Tools run in the order of `src/tools/index.ts` (prettier, then eslint), whatever order they are typed in, so ESLint can see Prettier and add `eslint-config-prettier`.
 - **Context**: ESLint's setup depends on whether Prettier is present.
 - **Alternatives considered**: Running in typed order and passing a "Prettier requested" flag.
 - **Consequences**: New tools must be placed in the registry in dependency order.
 - **Revisit when**: Tools need a real dependency graph.
 
-### 07/12/2026: Never upgrade a shared ESLint config an existing config uses
+### 07/12/2026: Never upgrade a shared ESLint config an existing config uses (superseded 08/12/2026: the ESLint tool was removed)
 
 - **Decision**: When an existing `eslint.config.*` already uses `-basic` or `-vue` at an old version, Forge keeps that version and prints the edit and install needed (`change [vue] to [...vue] … then install …@^0.4.0`). It also skips the "lints TypeScript files only" line then, because the kept version lints other files. Created and hand-written configs are still upgraded.
 - **Context**: Old versions export an object and new ones an array, so upgrading breaks the existing config.
@@ -73,6 +75,22 @@ Durable project decisions and why they were made. Newest first.
 - **Alternatives considered**: letting `prime()` write; one agent call for context and merge; `--yes --force` replacing without review; backups.
 - **Consequences**: Primer's newer releases (0.3.0 has skills and a reworked schema) need a follow-up run. Merges can drop or reword lines; they're always shown.
 - **Revisit when**: Moving to a newer Primer, or adding Codex as a runner.
+
+### 08/12/2026: Prettier plugins are a pre-ticked multi-select
+
+- **Decision**: `forge add prettier` offers `prettier-plugin-packagejson` and `@ianvs/prettier-plugin-sort-imports` in one multi-select, both pre-ticked, in every project, with default options. `prettier-plugin-organize-imports` is no longer added, and `@prettier/plugin-oxc` isn't offered. A plugin a config already lists or mentions isn't offered, and sort-imports isn't offered when any import sorter is present. The question is asked only for create, migrate and manual configs, after the checks that can stop the run (including the migration consent / `--force` check), and only when the answer can change something. `--yes` and library use without `choosePlugins` add every offered plugin. Shared-config setups are never touched, so reruns stay no-ops; unticking never uninstalls.
+- **Context**: organize-imports does nothing on TypeScript 7 and can't load without TypeScript; sort-imports works on both. Unused imports are left to oxlint's `no-unused-vars`.
+- **Alternatives considered**: organize-imports for TypeScript only with a TS 7 note; offering both sorters; plugin-oxc.
+- **Consequences**: Forge's own `prettier.config.mjs` still uses organize-imports (a no-op on TS 7) until a follow-up switches it.
+- **Revisit when**: organize-imports supports TypeScript 7, or the shared Prettier config gains plugins.
+
+### 08/12/2026: How `forge add oxlint` behaves
+
+- **Decision**: `forge add eslint` is replaced by `forge add oxlint` (it now exits 1 pointing to oxlint; `addEslint` removed). Forge installs `oxlint@~1.97.0` and `@jakezneal/oxlint-config@^0.2.0`, upgrades an older declared or installed oxlint, and stops on 1.98 or later (the shared config's peer is `~1.97.0`). The installed version comes first; `catalog:` / `workspace:*` count as unreadable only when nothing is installed, so an older installed oxlint under `catalog:` is upgraded and pnpm replaces the `catalog:` spec (accepted by the user). It writes `oxlint.config.ts` when `package.json` has `"type": "module"`, otherwise `oxlint.config.mts`, extending the shared config and ignoring `dist/`, `build/`, `coverage/`, `node_modules/`; scripts `lint: oxlint --deny-warnings` and `lint:fix: oxlint --fix` when free. TypeScript is never installed or checked. Existing ESLint setups are left alone with a note (Q1); `.oxlintrc.json`/`.jsonc`, hand-written, symlinked or multiple configs are left alone with a snippet (Q2); no Vue rules until `@jakezneal/oxlint-config-vue` exists (Q3). Warns when Forge's Node can't load a TS config (below 22.18).
+- **Context**: The user switched from ESLint to oxlint because the shared ESLint configs don't support TypeScript 7.
+- **Alternatives considered**: `.oxlintrc.json` (can't extend a package); always `.ts` (fails under CommonJS); migrating or removing ESLint; converting JSON configs.
+- **Consequences**: Known limits: a symlinked `.oxlintrc.json`, or all-JSON multiple configs, get TS-style advice; a config that only imports `@jakezneal/oxlint-config/plugin` counts as already set up. Each oxlint release past 1.97 stops Forge until the shared config's peer widens.
+- **Revisit when**: `@jakezneal/oxlint-config` widens its peer range or a `-vue` variant ships.
 
 ## Template
 

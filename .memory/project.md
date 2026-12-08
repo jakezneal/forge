@@ -4,7 +4,7 @@
 
 `forge` is a CLI and library that sets up the maintainer's frequently used tools and configs in any codebase, such as agent instructions (AGENTS.md), skills and tool configuration. It is published to npm as a public scoped package with a `forge` binary. Its users are the maintainer and anyone who installs the package to scaffold their own projects.
 
-Status (08/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer) are built; 0.1.0 (runs 1 to 3) is on npm and run 4 goes out as 0.2.0 when the Changesets "Version Packages" pull request is merged. In progress: `forge add prettier` plugin multi-select (`prettier-plugin-packagejson` and `@ianvs/prettier-plugin-sort-imports`, pre-ticked), in the worktree `../forge-prettier-plugins`. Next: replacing `forge add eslint` with an oxlint tool using `@jakezneal/oxlint-config` (the user switched from ESLint to oxlint). Later: an all-in-one picker, agent merging of hand-written configs, moving to a newer Primer (0.3.0 has skills), and switching Forge's own Prettier config to sort-imports.
+Status (08/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier plugin multi-select and the oxlint tool (replacing ESLint) are built; 0.1.0 (runs 1 to 3) is on npm; the rest goes out with the next Changesets "Version Packages" pull request. Next: an all-in-one picker, agent merging of hand-written configs, moving to a newer Primer (0.3.0 has skills), and switching Forge's own Prettier config to sort-imports.
 
 ## Stack
 
@@ -15,7 +15,7 @@ Status (08/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer) are built; 0.1
 - Build: `tsdown` (unbundled ESM output to `dist/*.mjs` with `.d.mts` types)
 - Test tools: Vitest 5 (`vitest run`). There is no Vitest config file yet, so the defaults apply.
 - Formatting: Prettier 3 with the maintainer's shared Prettier config and `prettier-plugin-organize-imports`
-- Linting: a `lint` script calls ESLint, but ESLint is not installed and there is no ESLint config. Forge can't lint itself with the shared ESLint configs while it uses TypeScript 7 (they need TypeScript below 6.1).
+- Linting: Forge's own `lint` script still calls ESLint, which isn't installed (out of scope so far). Forge's tool for projects is now oxlint with `@jakezneal/oxlint-config`, which works with TypeScript 7, so Forge could switch its own linting to it.
 
 ## Architecture
 
@@ -36,11 +36,12 @@ The intended architecture, based on `package.json`. None of these files exist ye
 - `package.json`: the `exports`, `bin`, `files` and `engines` fields define the published package
 - `prettier.config.mjs`: Forge's own Prettier config (shared `@jakezneal/prettier-config` plus `prettier-plugin-organize-imports`)
 - `src/project/`: shared helpers for target projects (package.json read/write, package-manager detection, safe file writes, install runner)
-- `src/tools/`: the tool registry (`src/tools/index.ts`; its order is the run order); one folder per tool (`src/tools/prettier/`, `src/tools/eslint/`, `src/tools/hola/`)
+- `src/tools/`: the tool registry (`src/tools/index.ts`; its order is the run order); one folder per tool (`src/tools/prettier/`, `src/tools/oxlint/`, `src/tools/hola/`, `src/tools/primer/`)
 - `src/project/version.ts`, `src/project/scripts.ts`: shared version-range and npm-script helpers
 - `src/commands/add.ts`: the `forge add <tool...>` command
 - `src/agent/claude.ts`: the `claude -p` runner (no shell, prompt on stdin, read-only or no tools, `--restricted`, timeout and output caps, SIGTERM then SIGKILL, abort signal, exit hook)
 - `src/tools/primer/`: the Primer tool (Primer 0.1.0 rendered in a temp folder; context gathered by Claude Code or questions; AGENTS.md merge with diff and lost-lines review)
+- `src/tools/prettier/plugins.ts`, `ask.ts`: the Prettier plugin offer (packagejson, sort-imports), mention detection, pick, and the multi-select
 - `src/tools/hola/`: the Hola tool: config detection over Hola's 40 c12 lookup paths (`detect.ts`), Forge-asked questions (`ask.ts`), path and prefix validation (`settings.ts`), exclusive-create `.hola.config.js` (`render.ts`)
 - `test/`: Vitest tests on temporary fixture projects; `test/helpers/project.ts` is the fixture helper
 - `vitest.config.ts`: includes `test/**/*.test.ts`

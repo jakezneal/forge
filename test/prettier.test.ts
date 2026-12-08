@@ -32,7 +32,16 @@ afterEach(() => {
 });
 
 const shared = '@jakezneal/prettier-config';
-const plugin = 'prettier-plugin-organize-imports';
+const organizeImports = 'prettier-plugin-organize-imports';
+const packagejson = 'prettier-plugin-packagejson';
+const sortImports = '@ianvs/prettier-plugin-sort-imports';
+const both = [packagejson, sortImports];
+/** The `plugins` block Forge writes with both plugins. */
+const bothPlugins = `    plugins: [
+        '${packagejson}',
+        '${sortImports}',
+    ],
+`;
 const lockfileBlock =
     '# Lockfiles\npackage-lock.json\npnpm-lock.yaml\nyarn.lock\nbun.lock\nbun.lockb\n';
 
@@ -105,7 +114,7 @@ describe('a fresh project (AC4, AC5)', () => {
 
         await expect(result).resolves.toEqual({
             packageManager: 'pnpm',
-            installed: ['prettier', shared],
+            installed: ['prettier', shared, ...both],
             files: {
                 written: ['prettier.config.mjs', '.prettierignore'],
                 changed: ['package.json'],
@@ -115,17 +124,20 @@ describe('a fresh project (AC4, AC5)', () => {
             ignore: { action: 'created' },
             scripts: { added: ['format', 'format:check'], kept: [] },
             overrides: [],
+            plugins: both,
         });
         expect(installer.calls).toEqual([
             {
                 command: {
                     command: 'pnpm',
-                    args: ['add', '--save-dev', 'prettier', shared],
+                    args: ['add', '--save-dev', 'prettier', shared, ...both],
                 },
                 cwd,
             },
         ]);
-        expect(readText(cwd, 'prettier.config.mjs')).toBe(configText(''));
+        expect(readText(cwd, 'prettier.config.mjs')).toBe(
+            configText(bothPlugins),
+        );
         expect(readText(cwd, '.prettierignore')).toBe(lockfileBlock);
         expect(readJson(cwd, 'package.json').scripts).toEqual({
             format: 'prettier --write .',
@@ -133,24 +145,171 @@ describe('a fresh project (AC4, AC5)', () => {
         });
     });
 
-    test('adds the plugin in a TypeScript project', async () => {
-        const cwd = createProject({
-            manifest: { devDependencies: { typescript: '^5' } },
+    test.each([
+        ['without TypeScript', {}],
+        ['with TypeScript 5', { devDependencies: { typescript: '^5' } }],
+        ['with TypeScript 7', { devDependencies: { typescript: '^7.0.2' } }],
+    ])(
+        'adds both plugins without a chooser, %s (AC5)',
+        async (_label, manifest) => {
+            const cwd = createProject({ manifest });
+            const { installer, result } = run(cwd);
+
+            await expect(result).resolves.toMatchObject({ plugins: both });
+            expect(installer.calls[0]?.command.args).toEqual([
+                'add',
+                '--save-dev',
+                'prettier',
+                shared,
+                ...both,
+            ]);
+            expect(readText(cwd, 'prettier.config.mjs')).toBe(
+                configText(bothPlugins),
+            );
+            expect(readText(cwd, 'prettier.config.mjs')).not.toContain(
+                organizeImports,
+            );
+        },
+    );
+});
+
+describe('the plugin choice (AC3, AC4, AC11, AC13)', () => {
+    test.each([
+        ['both', both, bothPlugins],
+        [packagejson, [packagejson], `    plugins: ['${packagejson}'],\n`],
+        [sortImports, [sortImports], `    plugins: ['${sortImports}'],\n`],
+        ['none', [], ''],
+    ])('writes the config with %s', async (_label, answer, body) => {
+        const cwd = createProject();
+        const choosePlugins = vi.fn(() => answer);
+        const { installer, result } = run(cwd, { choosePlugins });
+
+        await expect(result).resolves.toMatchObject({
+            installed: ['prettier', shared, ...answer],
+            config: { action: 'created' },
+            ignore: { action: 'created' },
+            scripts: { added: ['format', 'format:check'], kept: [] },
+            plugins: answer,
         });
-        const { installer, result } = run(cwd);
-
-        await result;
-
+        expect(choosePlugins).toHaveBeenCalledTimes(1);
         expect(installer.calls[0]?.command.args).toEqual([
             'add',
             '--save-dev',
             'prettier',
             shared,
-            plugin,
+            ...answer,
+        ]);
+        expect(readText(cwd, 'prettier.config.mjs')).toBe(configText(body));
+        expect(readText(cwd, '.prettierignore')).toBe(lockfileBlock);
+    });
+
+    test('ignores unknown names and duplicates in the answer (AC11)', async () => {
+        const cwd = createProject();
+        const { installer, result } = run(cwd, {
+            choosePlugins: async () => [
+                'prettier-plugin-evil; rm -rf /',
+                sortImports,
+                packagejson,
+                sortImports,
+            ],
+        });
+
+        await expect(result).resolves.toMatchObject({ plugins: both });
+        expect(installer.calls[0]?.command.args).toEqual([
+            'add',
+            '--save-dev',
+            'prettier',
+            shared,
+            ...both,
+        ]);
+    });
+
+    test('leaves an unticked declared plugin in package.json (AC6)', async () => {
+        const manifest = {
+            name: 'fixture',
+            devDependencies: {
+                prettier: '^3.0.0',
+                [shared]: '^0.3.0',
+                [packagejson]: '^3.0.0',
+            },
+        };
+        const cwd = createProject({ manifest });
+        const choosePlugins = vi.fn(() => [sortImports]);
+        const { installer, result } = run(cwd, { choosePlugins });
+
+        await expect(result).resolves.toMatchObject({ plugins: [sortImports] });
+        expect(choosePlugins).toHaveBeenCalledWith([
+            { name: packagejson, installed: true },
+            { name: sortImports, installed: false },
+        ]);
+        expect(installer.calls[0]?.command.args).toEqual([
+            'add',
+            '--save-dev',
+            sortImports,
+        ]);
+        expect(readJson(cwd, 'package.json').devDependencies).toMatchObject(
+            manifest.devDependencies,
+        );
+        expect(readText(cwd, 'prettier.config.mjs')).not.toContain(packagejson);
+    });
+
+    test('configures a ticked declared plugin without reinstalling it (AC6)', async () => {
+        const cwd = createProject({
+            manifest: { devDependencies: { [sortImports]: '^4.0.0' } },
+        });
+        const { installer, result } = run(cwd, {
+            choosePlugins: () => both,
+        });
+
+        await expect(result).resolves.toMatchObject({ plugins: both });
+        expect(installer.calls[0]?.command.args).toEqual([
+            'add',
+            '--save-dev',
+            'prettier',
+            shared,
+            packagejson,
         ]);
         expect(readText(cwd, 'prettier.config.mjs')).toBe(
-            configText(`    plugins: ['${plugin}'],\n`),
+            configText(bothPlugins),
         );
+    });
+
+    test('asks before the confirmation', async () => {
+        const order: string[] = [];
+        const cwd = createProject();
+
+        await run(cwd, {
+            choosePlugins: () => {
+                order.push('plugins');
+
+                return both;
+            },
+            confirm: () => {
+                order.push('confirm');
+
+                return true;
+            },
+        }).result;
+
+        expect(order).toEqual(['plugins', 'confirm']);
+    });
+
+    test('a cancelled question changes nothing (AC10)', async () => {
+        const cwd = createProject({ files: { '.prettierignore': 'dist\n' } });
+        const before = snapshot(cwd);
+        const cancelled = Object.assign(new Error('Cancelled'), {
+            name: 'PROMPT_CANCELLED',
+        });
+        const confirm = vi.fn(() => true);
+        const { installer, result } = run(cwd, {
+            choosePlugins: () => Promise.reject(cancelled),
+            confirm,
+        });
+
+        await expect(result).rejects.toBe(cancelled);
+        expect(confirm).not.toHaveBeenCalled();
+        expect(installer.calls).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
     });
 });
 
@@ -159,7 +318,12 @@ describe('package.json (AC7, AC8)', () => {
         const manifest = {
             name: 'fixture',
             scripts: { build: 'tsc', format: 'biome format' },
-            devDependencies: { prettier: '^3.0.0', [shared]: '^0.3.0' },
+            devDependencies: {
+                prettier: '^3.0.0',
+                [shared]: '^0.3.0',
+                [packagejson]: '^3.0.0',
+                [sortImports]: '^4.0.0',
+            },
         };
         const format = { indent: '\t', crlf: true, finalNewline: false };
         const cwd = createProject({ manifest, ...format });
@@ -187,7 +351,12 @@ describe('package.json (AC7, AC8)', () => {
     test('keeps a BOM', async () => {
         const manifest = {
             name: 'fixture',
-            devDependencies: { prettier: '^3.0.0', [shared]: '^0.3.0' },
+            devDependencies: {
+                prettier: '^3.0.0',
+                [shared]: '^0.3.0',
+                [packagejson]: '^3.0.0',
+                [sortImports]: '^4.0.0',
+            },
         };
         const cwd = createProject({ manifest, bom: true });
 
@@ -325,13 +494,15 @@ describe('data configs (AC10)', () => {
                 written: ['prettier.config.mjs', '.prettierignore'],
                 removed: ['.prettierrc.json'],
             },
+            plugins: [...both, 'prettier-plugin-tailwindcss'],
         });
         expect(readText(cwd, 'prettier.config.mjs')).toBe(
             configText(`    // Kept from .prettierrc.json
     semi: false,
     printWidth: 100,
     plugins: [
-        '${plugin}',
+        '${packagejson}',
+        '${sortImports}',
         'prettier-plugin-tailwindcss',
     ],
 `),
@@ -373,6 +544,45 @@ describe('data configs (AC10)', () => {
         await expect(run(cwd).result).rejects.toThrow(
             'Removing the prettier key from package.json needs your OK. Re-run with --force to allow it.',
         );
+    });
+
+    test.each([
+        [
+            '.prettierrc.json',
+            { files: { '.prettierrc.json': rc } },
+            'Deleting .prettierrc.json needs your OK. Re-run with --force to allow it.',
+        ],
+        [
+            'the package.json key',
+            { manifest: { prettier: { semi: false } } },
+            'Removing the prettier key from package.json needs your OK. Re-run with --force to allow it.',
+        ],
+    ])(
+        'stops before asking about plugins without --force or a confirmation, migrating %s',
+        async (_label, project, message) => {
+            const cwd = createProject(project);
+            const before = snapshot(cwd);
+            const choosePlugins = vi.fn(() => both);
+            const { installer, result } = run(cwd, { choosePlugins });
+
+            await expect(result).rejects.toThrow(new ForgeError(message));
+            expect(choosePlugins).not.toHaveBeenCalled();
+            expect(installer.calls).toEqual([]);
+            expect(snapshot(cwd)).toEqual(before);
+        },
+    );
+
+    test('asks about plugins when migrating with --force and no confirmation', async () => {
+        const cwd = createProject({ files: { '.prettierrc.json': rc } });
+        const choosePlugins = vi.fn(() => [packagejson]);
+
+        await expect(
+            run(cwd, { force: true, choosePlugins }).result,
+        ).resolves.toMatchObject({
+            config: { action: 'migrated' },
+            plugins: [packagejson, 'prettier-plugin-tailwindcss'],
+        });
+        expect(choosePlugins).toHaveBeenCalledOnce();
     });
 
     test('migrates after a confirmation, without --force', async () => {
@@ -424,7 +634,7 @@ describe('data configs (AC10)', () => {
             addPrettier({ cwd, force: true, install }),
         ).rejects.toThrow(
             new ForgeError(
-                ".prettierignore already exists, so Forge didn't write it. Forge stopped after it installed prettier, @jakezneal/prettier-config, created prettier.config.mjs. Delete .prettierrc.json yourself so Prettier uses prettier.config.mjs, then re-run Forge to finish.",
+                ".prettierignore already exists, so Forge didn't write it. Forge stopped after it installed prettier, @jakezneal/prettier-config, prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports, created prettier.config.mjs. Delete .prettierrc.json yourself so Prettier uses prettier.config.mjs, then re-run Forge to finish.",
             ),
         );
         expect(readText(cwd, '.prettierrc.json')).toBe(rc);
@@ -441,7 +651,7 @@ describe('data configs (AC10)', () => {
             addPrettier({ cwd, force: true, install }),
         ).rejects.toThrow(
             new ForgeError(
-                ".prettierrc.json isn't a regular file, so Forge left it alone. Forge stopped after it installed prettier, @jakezneal/prettier-config, created prettier.config.mjs, created .prettierignore, updated package.json. Delete .prettierrc.json yourself so Prettier uses prettier.config.mjs, then re-run Forge to finish.",
+                ".prettierrc.json isn't a regular file, so Forge left it alone. Forge stopped after it installed prettier, @jakezneal/prettier-config, prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports, created prettier.config.mjs, created .prettierignore, updated package.json. Delete .prettierrc.json yourself so Prettier uses prettier.config.mjs, then re-run Forge to finish.",
             ),
         );
     });
@@ -456,7 +666,7 @@ describe('data configs (AC10)', () => {
             addPrettier({ cwd, force: true, install }),
         ).rejects.toThrow(
             new ForgeError(
-                ".prettierignore already exists, so Forge didn't write it. Forge stopped after it installed prettier, @jakezneal/prettier-config, created prettier.config.mjs. Remove the prettier key from package.json yourself so Prettier uses prettier.config.mjs, then re-run Forge to finish.",
+                ".prettierignore already exists, so Forge didn't write it. Forge stopped after it installed prettier, @jakezneal/prettier-config, prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports, created prettier.config.mjs. Remove the prettier key from package.json yourself so Prettier uses prettier.config.mjs, then re-run Forge to finish.",
             ),
         );
         expect(readJson(cwd, 'package.json')).toHaveProperty('prettier');
@@ -490,14 +700,17 @@ describe('existing configs left alone (AC11, AC12)', () => {
                 '.prettierignore': 'dist\n',
             },
         });
-        const { installer, result } = run(cwd);
+        const choosePlugins = vi.fn(() => both);
+        const { installer, result } = run(cwd, { choosePlugins });
 
         await expect(result).resolves.toMatchObject({
             installed: ['prettier', shared],
             config: { action: 'already', source: 'prettier.config.mjs' },
             scripts: { added: ['format', 'format:check'] },
             ignore: { action: 'appended' },
+            plugins: [],
         });
+        expect(choosePlugins).not.toHaveBeenCalled();
         expect(installer.calls).toHaveLength(1);
         expect(readText(cwd, 'prettier.config.mjs')).toBe(existing);
     });
@@ -511,12 +724,13 @@ describe('existing configs left alone (AC11, AC12)', () => {
         const { installer, result } = run(cwd);
 
         await expect(result).resolves.toMatchObject({
-            installed: ['prettier', shared, plugin],
+            installed: ['prettier', shared, ...both],
             config: {
                 action: 'manual',
                 sources: ['prettier.config.js'],
-                snippet: `import sharedConfig from '${shared}';\n\n...sharedConfig,\nplugins: ['${plugin}'],`,
+                snippet: `import sharedConfig from '${shared}';\n\n...sharedConfig,\nplugins: ['${packagejson}', '${sortImports}'],`,
             },
+            plugins: both,
             ignore: { action: 'created' },
             scripts: { added: ['format', 'format:check'] },
         });
@@ -524,20 +738,111 @@ describe('existing configs left alone (AC11, AC12)', () => {
         expect(readText(cwd, 'prettier.config.js')).toBe(existing);
         expect(listFiles(cwd)).not.toContain('prettier.config.mjs');
     });
+
+    test('a hand-written config lists only the chosen plugins (AC9)', async () => {
+        const cwd = createProject({
+            files: { 'prettier.config.js': 'export default {};\n' },
+        });
+        const { installer, result } = run(cwd, {
+            choosePlugins: () => [],
+        });
+
+        await expect(result).resolves.toMatchObject({
+            installed: ['prettier', shared],
+            config: {
+                action: 'manual',
+                snippet: `import sharedConfig from '${shared}';\n\n...sharedConfig,`,
+            },
+            plugins: [],
+        });
+        expect(installer.calls[0]?.command.args).toEqual([
+            'add',
+            '--save-dev',
+            'prettier',
+            shared,
+        ]);
+    });
+
+    test("a hand-written config with a sorter doesn't get sort-imports (AC9)", async () => {
+        const existing = `export default { plugins: ['${organizeImports}'] };\n`;
+        const cwd = createProject({
+            files: { 'prettier.config.js': existing },
+        });
+        const choosePlugins = vi.fn(() => both);
+        const { result } = run(cwd, { choosePlugins });
+
+        await expect(result).resolves.toMatchObject({
+            installed: ['prettier', shared, packagejson],
+            config: {
+                snippet: `import sharedConfig from '${shared}';\n\n...sharedConfig,\nplugins: ['${packagejson}'],`,
+            },
+            plugins: [packagejson],
+        });
+        expect(choosePlugins).toHaveBeenCalledWith([
+            { name: packagejson, installed: false },
+        ]);
+        expect(readText(cwd, 'prettier.config.js')).toBe(existing);
+    });
+
+    test("a settled hand-written config isn't asked about and lists the plugins (AC9)", async () => {
+        const cwd = createProject({
+            manifest: {
+                scripts: { format: 'x', 'format:check': 'y' },
+                devDependencies: {
+                    prettier: '^3.0.0',
+                    [shared]: '^0.3.0',
+                    [packagejson]: '^3.0.0',
+                    [sortImports]: '^4.0.0',
+                },
+            },
+            files: {
+                'prettier.config.js': 'export default {};\n',
+                '.prettierignore': lockfileBlock,
+            },
+        });
+        const before = snapshot(cwd);
+        const choosePlugins = vi.fn(() => []);
+        const confirm = vi.fn(() => true);
+        const { installer, result } = run(cwd, { choosePlugins, confirm });
+
+        await expect(result).resolves.toMatchObject({
+            installed: [],
+            config: {
+                action: 'manual',
+                snippet: `import sharedConfig from '${shared}';\n\n...sharedConfig,\nplugins: ['${packagejson}', '${sortImports}'],`,
+            },
+            plugins: both,
+        });
+        expect(choosePlugins).not.toHaveBeenCalled();
+        expect(confirm).not.toHaveBeenCalled();
+        expect(installer.calls).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
 });
 
-describe('a second run (AC14)', () => {
+describe('a second run (AC8, AC14)', () => {
     test.each([
-        ['a JavaScript project', {}],
-        ['a TypeScript project', { devDependencies: { typescript: '^5' } }],
-    ])('changes nothing in %s', async (_label, manifest) => {
+        ['a JavaScript project', {}, undefined],
+        [
+            'a TypeScript project',
+            { devDependencies: { typescript: '^5' } },
+            undefined,
+        ],
+        ['a project with both plugins chosen', {}, both],
+        ['a project with no plugins chosen', {}, []],
+        ['a project with packagejson chosen', {}, [packagejson]],
+    ])('changes nothing in %s', async (_label, manifest, answer) => {
         const cwd = createProject({ manifest });
 
-        await run(cwd).result;
+        await run(
+            cwd,
+            answer === undefined ? {} : { choosePlugins: () => answer },
+        ).result;
 
         const before = snapshot(cwd);
         const confirm = vi.fn(() => true);
-        const { installer, result } = run(cwd, { confirm });
+        const choosePlugins = vi.fn(() => both);
+        const { installer, result } = run(cwd, { confirm, choosePlugins });
 
         await expect(result).resolves.toEqual({
             packageManager: 'pnpm',
@@ -547,9 +852,11 @@ describe('a second run (AC14)', () => {
             ignore: { action: 'unchanged' },
             scripts: { added: [], kept: ['format', 'format:check'] },
             overrides: [],
+            plugins: [],
         });
         expect(installer.calls).toEqual([]);
         expect(confirm).not.toHaveBeenCalled();
+        expect(choosePlugins).not.toHaveBeenCalled();
         expect(snapshot(cwd)).toEqual(before);
     });
 });
@@ -587,7 +894,8 @@ describe('confirmation (AC17)', () => {
         const cwd = createProject({ files: { '.prettierignore': 'dist\n' } });
         const before = snapshot(cwd);
         const confirm = vi.fn(() => false);
-        const { installer, result } = run(cwd, { confirm });
+        const choosePlugins = vi.fn(() => both);
+        const { installer, result } = run(cwd, { confirm, choosePlugins });
 
         await expect(result).resolves.toEqual({
             packageManager: 'pnpm',
@@ -597,7 +905,9 @@ describe('confirmation (AC17)', () => {
             ignore: { action: 'unchanged' },
             scripts: { added: [], kept: [] },
             overrides: [],
+            plugins: [],
         });
+        expect(choosePlugins).toHaveBeenCalledTimes(1);
         expect(confirm).toHaveBeenCalledWith(
             expect.objectContaining({
                 destructive: false,
@@ -620,6 +930,8 @@ describe('the library (AC18)', () => {
 
         await run(cwd, { force: true }).result;
         await run(cwd).result;
+        await run(createProject(), { choosePlugins: () => [packagejson] })
+            .result;
 
         expect(stdout).not.toHaveBeenCalled();
         expect(stderr).not.toHaveBeenCalled();

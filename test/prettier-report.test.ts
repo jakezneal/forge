@@ -14,10 +14,14 @@ const base: AddPrettierResult = {
     ignore: { action: 'unchanged' },
     scripts: { added: [], kept: ['format', 'format:check'] },
     overrides: [],
+    plugins: [],
 };
 
+const packagejson = 'prettier-plugin-packagejson';
+const sortImports = '@ianvs/prettier-plugin-sort-imports';
+
 describe('describePlan', () => {
-    test('lists every line that applies, in order', () => {
+    test('lists every line that applies, in order', async () => {
         const cwd = createProject({
             manifest: {
                 devDependencies: { typescript: '^5' },
@@ -29,9 +33,10 @@ describe('describePlan', () => {
             },
         });
 
-        expect(describePlan(planPrettier(cwd))).toEqual([
-            'Install with pnpm: prettier, @jakezneal/prettier-config, prettier-plugin-organize-imports',
+        expect(describePlan(await planPrettier(cwd))).toEqual([
+            'Install with pnpm: prettier, @jakezneal/prettier-config, prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports',
             'Create prettier.config.mjs',
+            'Add plugins: prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports',
             'Move options from .prettierrc.json into prettier.config.mjs: semi, printWidth',
             'Delete .prettierrc.json',
             'Add script: format:check',
@@ -40,17 +45,84 @@ describe('describePlan', () => {
         ]);
     });
 
-    test('names the package.json key and a new ignore file', () => {
+    test('names the package.json key and a new ignore file', async () => {
         const cwd = createProject({ manifest: { prettier: { semi: false } } });
 
-        expect(describePlan(planPrettier(cwd))).toEqual([
-            'Install with pnpm: prettier, @jakezneal/prettier-config',
+        expect(
+            describePlan(await planPrettier(cwd, () => [sortImports])),
+        ).toEqual([
+            'Install with pnpm: prettier, @jakezneal/prettier-config, @ianvs/prettier-plugin-sort-imports',
             'Create prettier.config.mjs',
+            'Add plugins: @ianvs/prettier-plugin-sort-imports',
             'Move options from package.json into prettier.config.mjs: semi',
             'Remove the prettier key from package.json',
             'Add scripts: format, format:check',
             'Create .prettierignore',
         ]);
+    });
+});
+
+describe('describePlan and plugins (AC3, AC4, AC8)', () => {
+    test('adds the plugins line straight after creating the config', async () => {
+        const cwd = createProject();
+
+        expect(describePlan(await planPrettier(cwd))).toEqual([
+            'Install with pnpm: prettier, @jakezneal/prettier-config, prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports',
+            'Create prettier.config.mjs',
+            'Add plugins: prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports',
+            'Add scripts: format, format:check',
+            'Create .prettierignore',
+        ]);
+    });
+
+    test('lists only the chosen plugins, not the migrated ones', async () => {
+        const cwd = createProject({
+            files: {
+                '.prettierrc.json': '{"plugins": ["prettier-plugin-x"]}',
+            },
+        });
+
+        expect(
+            describePlan(await planPrettier(cwd, () => [packagejson])),
+        ).toContain('Add plugins: prettier-plugin-packagejson');
+    });
+
+    test('has no plugins line when none are chosen', async () => {
+        const cwd = createProject();
+
+        expect(describePlan(await planPrettier(cwd, () => []))).toEqual([
+            'Install with pnpm: prettier, @jakezneal/prettier-config',
+            'Create prettier.config.mjs',
+            'Add scripts: format, format:check',
+            'Create .prettierignore',
+        ]);
+    });
+
+    test('has no plugins line for a hand-written config', async () => {
+        const cwd = createProject({
+            files: { 'prettier.config.js': 'export default {};\n' },
+        });
+        const lines = describePlan(await planPrettier(cwd));
+
+        expect(lines).not.toContainEqual(
+            expect.stringContaining('Add plugins'),
+        );
+        expect(lines[0]).toBe(
+            'Install with pnpm: prettier, @jakezneal/prettier-config, prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports',
+        );
+    });
+
+    test("doesn't mention plugins for a config that uses the shared config", async () => {
+        const cwd = createProject({
+            files: {
+                'prettier.config.mjs':
+                    "import c from '@jakezneal/prettier-config';\n",
+            },
+        });
+
+        expect(describePlan(await planPrettier(cwd)).join('\n')).not.toMatch(
+            /plugin/,
+        );
     });
 });
 
@@ -99,6 +171,75 @@ describe('reportResult', () => {
                 text: 'Added to .prettierignore: package-lock.json, pnpm-lock.yaml',
             },
         ]);
+    });
+
+    test('names the plugins in the created config (AC12)', () => {
+        expect(
+            reportResult({
+                ...base,
+                installed: ['prettier', packagejson],
+                files: {
+                    written: ['prettier.config.mjs'],
+                    changed: [],
+                    removed: [],
+                },
+                config: { action: 'created' },
+                plugins: [packagejson, sortImports],
+            }),
+        ).toEqual([
+            {
+                level: 'success',
+                text: 'Installed with pnpm: prettier, prettier-plugin-packagejson',
+            },
+            {
+                level: 'success',
+                text: 'Created prettier.config.mjs with plugins: prettier-plugin-packagejson, @ianvs/prettier-plugin-sort-imports',
+            },
+            {
+                level: 'info',
+                text: 'Kept existing scripts: format, format:check',
+            },
+            {
+                level: 'info',
+                text: '.prettierignore already lists the lockfiles',
+            },
+        ]);
+    });
+
+    test('names the plugins in a migrated config (AC12)', () => {
+        expect(
+            reportResult({
+                ...base,
+                files: {
+                    written: ['prettier.config.mjs'],
+                    changed: [],
+                    removed: ['.prettierrc'],
+                },
+                config: { action: 'migrated', source: '.prettierrc' },
+                overrides: ['plugins'],
+                plugins: [sortImports, 'prettier-plugin-x'],
+            })[0],
+        ).toEqual({
+            level: 'success',
+            text: 'Created prettier.config.mjs with plugins: @ianvs/prettier-plugin-sort-imports, prettier-plugin-x',
+        });
+    });
+
+    test("doesn't mention plugins for a config without them (AC12)", () => {
+        expect(
+            reportResult({
+                ...base,
+                files: {
+                    written: ['prettier.config.mjs'],
+                    changed: [],
+                    removed: [],
+                },
+                config: { action: 'created' },
+            }),
+        ).toContainEqual({
+            level: 'success',
+            text: 'Created prettier.config.mjs',
+        });
     });
 
     test('reports a removed package.json key', () => {

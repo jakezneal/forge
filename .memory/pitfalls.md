@@ -2,28 +2,28 @@
 
 Traps future agents and people should avoid. Newest first.
 
-### 07/12/2026: Shared ESLint configs need fixed version ranges
+### 07/12/2026: Shared ESLint configs need fixed version ranges (historical: the ESLint tool was removed 08/12/2026)
 
 - **Symptom**: `forge add eslint` produces a config that won't load.
 - **Cause**: A bare `eslint` or `typescript` install gets ESLint 10 or TypeScript 7, which `@jakezneal/eslint-config-*` and `typescript-eslint` 8 don't support. Under pnpm's release-age rule, a bare `@jakezneal/eslint-config-basic` resolves to 0.1.1.
 - **How to avoid it**: Use the ranges in `src/tools/eslint/packages.ts`.
 - **How to check**: `npx eslint .` in the target project.
 
-### 07/12/2026: Old shared ESLint configs export one object, not an array
+### 07/12/2026: Old shared ESLint configs export one object, not an array (historical: the ESLint tool was removed 08/12/2026)
 
 - **Symptom**: `TypeError: Unexpected array` after upgrading the shared config.
 - **Cause**: `-basic` 0.1.x and `-vue` 0.3.x export one config object (used as `[basic]` / `[vue]`); 0.2.0 and 0.4.0 export an array (used as `...basic` / `...vue`). The old versions also lint different files: `-basic` 0.1.x only ESLint's default JavaScript files, `-vue` 0.3.x only `**/*.vue`.
 - **How to avoid it**: Forge never upgrades a shared config that an existing config uses (see decisions).
 - **How to check**: Read the config's export and the installed version.
 
-### 07/12/2026: `eslint-config-prettier/flat` exists only from 10.1.1
+### 07/12/2026: `eslint-config-prettier/flat` exists only from 10.1.1 (historical: the ESLint tool was removed 08/12/2026)
 
 - **Symptom**: `Cannot find module 'eslint-config-prettier/flat'`.
 - **Cause**: 10.1.0's exports map lacks `./flat`, and 9.x and 10.0.x have no exports map.
 - **How to avoid it**: Install `^10.1.1`, and upgrade older declared copies.
 - **How to check**: `node_modules/eslint-config-prettier/package.json` version.
 
-### 07/12/2026: ESLint 9 uses the first flat config it finds
+### 07/12/2026: ESLint 9 uses the first flat config it finds (historical: the ESLint tool was removed 08/12/2026)
 
 - **Symptom**: Rules moved into one config file never apply.
 - **Cause**: ESLint 9 looks for `eslint.config.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts` in that order and uses the first.
@@ -142,6 +142,41 @@ Traps future agents and people should avoid. Newest first.
 - **Cause**: `prime()` checks the whole context even when `AGENTS.md` is skipped, and writes without exclusive create or atomic replace. `detectContext` returns the `package.json` name with only the ends trimmed.
 - **How to avoid it**: Render into a temp folder with a stand-in context; treat the detected name as untrusted text.
 - **How to check**: `src/tools/primer/render.ts`, `detect.ts`.
+
+### 08/12/2026: `prettier-plugin-organize-imports` and TypeScript
+
+- **Symptom**: Imports aren't sorted and no error appears; or, without TypeScript, Prettier can't load the plugin (yarn) or npm/pnpm pull in TypeScript 7.
+- **Cause**: organize-imports 4.3.0 `require('typescript')`s at load and uses the language-service API, which TypeScript 7.0.2 doesn't export (only `lib/version.cjs`); the error is swallowed. This affects Forge's own config.
+- **How to avoid it**: Use `@ianvs/prettier-plugin-sort-imports`, which uses Babel.
+- **How to check**: `DEBUG=1 pnpm exec prettier --stdin-filepath src/x.ts` on unsorted imports.
+
+### 08/12/2026: `@prettier/plugin-oxc` clashes with import sorters
+
+- **Symptom**: organize-imports stops working; npm refuses to install sort-imports alongside it.
+- **Cause**: plugin-oxc makes its `oxc` parser the default for JS/TS, which organize-imports doesn't hook (either plugin order). sort-imports 4.7.1's optional peer is `@prettier/plugin-oxc ^0.0.4 || ^0.1.0`, so npm gives ERESOLVE with 0.2.x.
+- **How to avoid it**: Don't add plugin-oxc.
+- **How to check**: `npm i -D @prettier/plugin-oxc @ianvs/prettier-plugin-sort-imports`.
+
+### 08/12/2026: tsdown drops type re-exports not reachable from `src/index.ts`
+
+- **Symptom**: A type exported from a tool's `index.ts` (for example `PrettierPluginOffer`, `HolaAnswer`) is missing from `dist/index.d.mts`.
+- **Cause**: tsdown's `.d.mts` output keeps only what `src/index.ts` exposes.
+- **How to avoid it**: Export public types from `src/index.ts`.
+- **How to check**: grep `dist/index.d.mts` after `pnpm build`.
+
+### 08/12/2026: oxlint config files
+
+- **Symptom**: oxlint ignores a config, refuses to run, or fails to load it.
+- **Cause**: oxlint 1.97 only auto-finds `.oxlintrc.json`, `.oxlintrc.jsonc`, `oxlint.config.ts` and `oxlint.config.mts`, and refuses to run with two in one folder. `.oxlintrc.json` can't extend a package. `oxlint.config.ts` fails under `"type": "commonjs"` (what `npm init -y` writes) and warns with no `type`; `.mts` always loads. TS configs need Node 22.18 or later. Without a `.gitignore`, oxlint lints `node_modules`.
+- **How to avoid it**: Write `.ts` only for ES modules, `.mts` otherwise; list `node_modules/` in `ignorePatterns`.
+- **How to check**: `npx oxlint` in a fixture with and without `"type": "module"` and a `.gitignore`.
+
+### 08/12/2026: `@jakezneal/oxlint-config` peer `~1.97.0`
+
+- **Symptom**: npm stops with ERESOLVE; a newer oxlint can't be used.
+- **Cause**: The shared config's peer is `oxlint ~1.97.0`, and oxlint releases weekly. pnpm 12 `add oxlint@<range>` also replaces a `catalog:` spec in `package.json`, leaving the catalog entry stale.
+- **How to avoid it**: Install `oxlint@~1.97.0` in the same command as the shared config; widen the peer range upstream.
+- **How to check**: `npm i -D @jakezneal/oxlint-config` in a project with oxlint 1.96 declared.
 
 ## Template
 

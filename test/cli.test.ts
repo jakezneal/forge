@@ -222,7 +222,14 @@ describe('forge add prettier --yes', () => {
 
         expect(status).toBe(0);
         expect(calls(fake)).toEqual([
-            ['add', '--save-dev', 'prettier', '@jakezneal/prettier-config'],
+            [
+                'add',
+                '--save-dev',
+                'prettier',
+                '@jakezneal/prettier-config',
+                'prettier-plugin-packagejson',
+                '@ianvs/prettier-plugin-sort-imports',
+            ],
         ]);
         expect(readText(cwd, 'prettier.config.mjs')).toContain(
             '...sharedConfig,',
@@ -270,7 +277,7 @@ describe('forge add prettier --yes', () => {
 
         expect(status).toBe(1);
         expect(output).toContain(
-            'Install failed. Run it yourself, then re-run Forge: pnpm add --save-dev prettier @jakezneal/prettier-config',
+            'Install failed. Run it yourself, then re-run Forge: pnpm add --save-dev prettier @jakezneal/prettier-config prettier-plugin-packagejson @ianvs/prettier-plugin-sort-imports',
         );
         expect(snapshot(cwd)).toEqual(before);
     });
