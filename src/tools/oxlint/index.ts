@@ -8,9 +8,9 @@ import { scriptsOf } from '../../project/scripts';
 import { compareVersions, leadingVersion } from '../../project/version';
 import type { ManualReason } from './detect';
 import {
-    SCRIPTS,
     customScripts,
     planOxlint,
+    SCRIPTS,
     type OxlintPlan,
     type ScriptName,
 } from './plan';

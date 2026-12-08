@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prime } from '@jakezneal/primer';
 import { afterEach, describe, expect, test } from 'vitest';

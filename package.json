@@ -11,13 +11,13 @@
         "skills",
         "scaffolding"
     ],
-    "license": "MIT",
     "homepage": "https://github.com/jakezneal/forge#readme",
     "bugs": "https://github.com/jakezneal/forge/issues",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/jakezneal/forge.git"
     },
+    "license": "MIT",
     "type": "module",
     "exports": {
         ".": {
@@ -35,25 +35,20 @@
         "dist",
         "CHANGELOG.md"
     ],
-    "engines": {
-        "node": ">=22.13.0"
-    },
     "scripts": {
         "build": "tsdown src/index.ts src/cli.ts --unbundle --dts",
+        "changeset": "changeset",
+        "check": "prettier --check src test vitest.config.ts tsconfig.json package.json README.md .changeset .github prettier.config.mjs oxlint.config.ts",
         "clean": "rm -rf node_modules && rm -rf dist",
         "format": "prettier --write \"**/*.{ts,md,json}\"",
-        "typecheck": "tsc --noEmit",
-        "lint": "eslint . --max-warnings 0",
-        "test": "vitest run",
+        "lint": "oxlint --deny-warnings",
+        "lint:fix": "oxlint --fix",
         "prepack": "pnpm build",
         "play": "jiti ./src/cli.ts",
-        "check": "prettier --check src test vitest.config.ts tsconfig.json package.json README.md .changeset .github",
-        "changeset": "changeset",
-        "version": "changeset version",
-        "release": "pnpm build && changeset publish"
-    },
-    "publishConfig": {
-        "access": "public"
+        "release": "pnpm build && changeset publish",
+        "test": "vitest run",
+        "typecheck": "tsc --noEmit",
+        "version": "changeset version"
     },
     "dependencies": {
         "@clack/prompts": "^1.9.0",
@@ -63,14 +58,23 @@
     },
     "devDependencies": {
         "@changesets/cli": "^3.1.0",
-        "@jakezneal/prettier-config": "^0.2.0",
+        "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
+        "@jakezneal/oxlint-config": "^0.2.0",
+        "@jakezneal/prettier-config": "^0.3.0",
         "@types/node": "^26.6.11",
         "jiti": "^2.7.0",
+        "oxlint": "~1.97.0",
         "prettier": "^3.10.2",
-        "prettier-plugin-organize-imports": "^4.3.0",
+        "prettier-plugin-packagejson": "^3.1.0",
         "tsdown": "^0.23.8",
         "typescript": "^7.0.2",
         "vitest": "^5.1.2"
     },
-    "packageManager": "pnpm@12.26.0"
+    "packageManager": "pnpm@12.26.0",
+    "engines": {
+        "node": ">=22.13.0"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
 }

@@ -1,6 +1,6 @@
-import { isRecord } from '@jakezneal/cli-kit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isRecord } from '@jakezneal/cli-kit';
 import { existingAt } from '../../project/files';
 import type { Manifest } from '../../project/package-json';
 import { SHARED_CONFIG } from './render';

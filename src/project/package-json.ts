@@ -1,11 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
     PackageJsonProblem,
     packageJsonProblemReasons,
     readDependencies,
     readPackageJson,
 } from '@jakezneal/cli-kit';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ForgeError } from '../errors';
 import { replaceFile } from './files';
 
@@ -31,7 +31,7 @@ export const sniffFormat = (text: string): ManifestFormat => {
     return {
         indent,
         eol: text.includes('\r\n') ? '\r\n' : '\n',
-        finalNewline: /\n$/.test(text),
+        finalNewline: text.endsWith('\n'),
         bom: text.startsWith(BOM),
     };
 };

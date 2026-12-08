@@ -2,8 +2,8 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
-    LOCKFILES,
     inspectIgnore,
+    LOCKFILES,
     missingLockfiles,
 } from '../src/tools/prettier/ignore';
 import { cleanupProjects, createProject } from './helpers/project';

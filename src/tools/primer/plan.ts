@@ -10,9 +10,9 @@ import {
 import { checkMerged, mergedProblem, type MergeInput } from './merge';
 import { renderPrimer } from './render';
 import {
-    STAND_IN,
     checkSettings,
     settingsFromDefaults,
+    STAND_IN,
     type PrimerDefaults,
     type PrimerSettings,
 } from './settings';

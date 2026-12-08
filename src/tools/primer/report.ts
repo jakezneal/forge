@@ -11,6 +11,7 @@ const MAX_LOST_SHOWN = 20;
  * shown in the review, so its text is never sent to the terminal raw.
  */
 const UNPRINTABLE =
+    // oxlint-disable-next-line no-control-regex -- matching control characters is the point
     /[\u0000-\u0008\u000A-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g;
 
 const printable = (line: string): string => line.replace(UNPRINTABLE, '\uFFFD');

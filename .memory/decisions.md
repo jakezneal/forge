@@ -81,7 +81,7 @@ Durable project decisions and why they were made. Newest first.
 - **Decision**: `forge add prettier` offers `prettier-plugin-packagejson` and `@ianvs/prettier-plugin-sort-imports` in one multi-select, both pre-ticked, in every project, with default options. `prettier-plugin-organize-imports` is no longer added, and `@prettier/plugin-oxc` isn't offered. A plugin a config already lists or mentions isn't offered, and sort-imports isn't offered when any import sorter is present. The question is asked only for create, migrate and manual configs, after the checks that can stop the run (including the migration consent / `--force` check), and only when the answer can change something. `--yes` and library use without `choosePlugins` add every offered plugin. Shared-config setups are never touched, so reruns stay no-ops; unticking never uninstalls.
 - **Context**: organize-imports does nothing on TypeScript 7 and can't load without TypeScript; sort-imports works on both. Unused imports are left to oxlint's `no-unused-vars`.
 - **Alternatives considered**: organize-imports for TypeScript only with a TS 7 note; offering both sorters; plugin-oxc.
-- **Consequences**: Forge's own `prettier.config.mjs` still uses organize-imports (a no-op on TS 7) until a follow-up switches it.
+- **Consequences**: Forge's own `prettier.config.mjs` matches (switched 08/12/2026). Changesets 3 formats release changes with the project's own Prettier, so Version Packages pull requests follow it.
 - **Revisit when**: organize-imports supports TypeScript 7, or the shared Prettier config gains plugins.
 
 ### 08/12/2026: How `forge add oxlint` behaves
@@ -91,6 +91,14 @@ Durable project decisions and why they were made. Newest first.
 - **Alternatives considered**: `.oxlintrc.json` (can't extend a package); always `.ts` (fails under CommonJS); migrating or removing ESLint; converting JSON configs.
 - **Consequences**: Known limits: a symlinked `.oxlintrc.json`, or all-JSON multiple configs, get TS-style advice; a config that only imports `@jakezneal/oxlint-config/plugin` counts as already set up. Each oxlint release past 1.97 stops Forge until the shared config's peer widens.
 - **Revisit when**: `@jakezneal/oxlint-config` widens its peer range or a `-vue` variant ships.
+
+### 08/12/2026: Forge uses its own Prettier and oxlint setup
+
+- **Decision**: Forge's repository uses exactly the `prettier.config.mjs` that `forge add prettier` writes (a test enforces it) and an `oxlint.config.ts` extending `@jakezneal/oxlint-config` (ignoring `.claude/`, which shield owns). `pnpm lint` runs in CI and gates releases. Findings are fixed only with exactly equivalent changes; otherwise disabled per line with one rule and a reason. The shared rules are never changed locally.
+- **Context**: Forge should use the setup it installs; ESLint couldn't lint TypeScript 7.
+- **Alternatives considered**: disabling rules in the config; restructuring `runClaude` for a false positive; running `pnpm format`.
+- **Consequences**: New code must pass lint and sorted imports. oxlint upgrades wait for the shared config's peer range.
+- **Revisit when**: the shared oxlint config widens its peer range or changes rules.
 
 ## Template
 

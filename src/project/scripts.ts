@@ -1,5 +1,5 @@
-import { isRecord } from '@jakezneal/cli-kit';
 import { join } from 'node:path';
+import { isRecord } from '@jakezneal/cli-kit';
 import { ForgeError } from '../errors';
 import { existingAt } from './files';
 import type { Manifest } from './package-json';

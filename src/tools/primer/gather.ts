@@ -6,12 +6,12 @@ import {
 } from '../../agent/claude';
 import { FIELDS, type FieldKey } from './fields';
 import {
-    FieldProblem,
-    MAX_ITEMS,
-    MAX_LENGTH,
     checkFields,
+    FieldProblem,
     hasOtherKeys,
     isRecord,
+    MAX_ITEMS,
+    MAX_LENGTH,
     type PrimerDefaults,
     type PrimerSettings,
 } from './settings';

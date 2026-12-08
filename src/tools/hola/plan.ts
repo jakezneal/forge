@@ -8,7 +8,7 @@ import {
 } from '../../project/package-manager';
 import { assertManifestWritable, planScripts } from '../../project/scripts';
 import { detectDefaults, findConfig, type HolaDefaults } from './detect';
-import { HOLA, SCRIPTS, holaSpec, type ScriptName } from './packages';
+import { HOLA, holaSpec, SCRIPTS, type ScriptName } from './packages';
 import {
     checkSettings,
     settingsFromDefaults,

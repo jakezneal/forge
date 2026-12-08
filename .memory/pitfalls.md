@@ -79,7 +79,7 @@ Traps future agents and people should avoid. Newest first.
 - **How to avoid it**: Use `script -q /dev/null sh -c 'stty cols 140 rows 50; <cmd>'`.
 - **How to check**: The prompt renders on one line.
 
-### 07/12/2026: `pnpm lint` cannot run
+### 07/12/2026: `pnpm lint` cannot run (resolved 08/12/2026: `pnpm lint` now runs oxlint)
 
 - **Symptom**: The `lint` script fails.
 - **Cause**: ESLint is neither a dependency nor configured.
@@ -146,7 +146,7 @@ Traps future agents and people should avoid. Newest first.
 ### 08/12/2026: `prettier-plugin-organize-imports` and TypeScript
 
 - **Symptom**: Imports aren't sorted and no error appears; or, without TypeScript, Prettier can't load the plugin (yarn) or npm/pnpm pull in TypeScript 7.
-- **Cause**: organize-imports 4.3.0 `require('typescript')`s at load and uses the language-service API, which TypeScript 7.0.2 doesn't export (only `lib/version.cjs`); the error is swallowed. This affects Forge's own config.
+- **Cause**: organize-imports 4.3.0 `require('typescript')`s at load and uses the language-service API, which TypeScript 7.0.2 doesn't export (only `lib/version.cjs`); the error is swallowed. Forge's own config switched to sort-imports on 08/12/2026.
 - **How to avoid it**: Use `@ianvs/prettier-plugin-sort-imports`, which uses Babel.
 - **How to check**: `DEBUG=1 pnpm exec prettier --stdin-filepath src/x.ts` on unsorted imports.
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 import { readPackageVersion } from '@jakezneal/cli-kit';
 import { defineCommand, runMain } from 'citty';
 import { add } from './commands/add';

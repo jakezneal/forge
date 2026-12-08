@@ -3,9 +3,9 @@ import { AgentError, type ClaudeRunner } from '../src/agent/claude';
 import {
     checkMerged,
     mergeAgents,
+    mergedProblem,
     mergePrompt,
     mergeSchema,
-    mergedProblem,
 } from '../src/tools/primer/merge';
 
 const primer = [

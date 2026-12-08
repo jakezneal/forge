@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import type { AddOxlintResult } from '../src/tools/oxlint';
 import { planOxlint } from '../src/tools/oxlint/plan';
-import { describePlan, reportResult } from '../src/tools/oxlint/report';
 import { manualSnippet, renderConfig } from '../src/tools/oxlint/render';
+import { describePlan, reportResult } from '../src/tools/oxlint/report';
 import { cleanupProjects, createProject } from './helpers/project';
 
 afterEach(cleanupProjects);

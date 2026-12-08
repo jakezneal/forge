@@ -4,7 +4,7 @@
 
 `forge` is a CLI and library that sets up the maintainer's frequently used tools and configs in any codebase, such as agent instructions (AGENTS.md), skills and tool configuration. It is published to npm as a public scoped package with a `forge` binary. Its users are the maintainer and anyone who installs the package to scaffold their own projects.
 
-Status (08/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier plugin multi-select and the oxlint tool (replacing ESLint) are built; 0.1.0 (runs 1 to 3) is on npm; the rest goes out with the next Changesets "Version Packages" pull request. Next: an all-in-one picker, agent merging of hand-written configs, moving to a newer Primer (0.3.0 has skills), and switching Forge's own Prettier config to sort-imports.
+Status (08/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier plugin multi-select and the oxlint tool (replacing ESLint) are built; 0.1.0 (runs 1 to 3) is on npm; the rest goes out with the next Changesets "Version Packages" pull request. Next: an all-in-one picker, agent merging of hand-written configs, moving to a newer Primer (0.3.0 has skills), Approved plans waiting to be built: the all-in-one picker and the move to Primer 0.3.0 (run folders `.shield/runs/2026-12-08-forge-picker` and `2026-12-08-forge-primer-0-3`). Forge's own tooling now matches what it installs (08/12/2026).
 
 ## Stack
 
@@ -14,8 +14,8 @@ Status (08/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier 
 - Package manager: pnpm (12.x seen locally). A `minimumReleaseAge` policy is active (see `pnpm-workspace.yaml`).
 - Build: `tsdown` (unbundled ESM output to `dist/*.mjs` with `.d.mts` types)
 - Test tools: Vitest 5 (`vitest run`). There is no Vitest config file yet, so the defaults apply.
-- Formatting: Prettier 3 with the maintainer's shared Prettier config and `prettier-plugin-organize-imports`
-- Linting: Forge's own `lint` script still calls ESLint, which isn't installed (out of scope so far). Forge's tool for projects is now oxlint with `@jakezneal/oxlint-config`, which works with TypeScript 7, so Forge could switch its own linting to it.
+- Formatting: Prettier 3 with the maintainer's shared config, `prettier-plugin-packagejson` and `@ianvs/prettier-plugin-sort-imports` (the same `prettier.config.mjs` `forge add prettier` writes; a test keeps them equal)
+- Linting: oxlint ~1.97 with `@jakezneal/oxlint-config` (`oxlint.config.ts`, which ignores `.claude/`), `pnpm lint` = `oxlint --deny-warnings`, run in CI (and so before releases). Findings are fixed only when the change is exactly equivalent; otherwise a single-rule `oxlint-disable-next-line` with a reason.
 
 ## Architecture
 
@@ -34,7 +34,8 @@ The intended architecture, based on `package.json`. None of these files exist ye
 - `templates/`: files the CLI installs into target codebases (planned, published)
 - `dist/`: build output (gitignored, published)
 - `package.json`: the `exports`, `bin`, `files` and `engines` fields define the published package
-- `prettier.config.mjs`: Forge's own Prettier config (shared `@jakezneal/prettier-config` plus `prettier-plugin-organize-imports`)
+- `prettier.config.mjs`: Forge's own Prettier config (shared config plus the packagejson and sort-imports plugins)
+- `oxlint.config.ts`: Forge's own oxlint config
 - `src/project/`: shared helpers for target projects (package.json read/write, package-manager detection, safe file writes, install runner)
 - `src/tools/`: the tool registry (`src/tools/index.ts`; its order is the run order); one folder per tool (`src/tools/prettier/`, `src/tools/oxlint/`, `src/tools/hola/`, `src/tools/primer/`)
 - `src/project/version.ts`, `src/project/scripts.ts`: shared version-range and npm-script helpers

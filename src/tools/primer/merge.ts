@@ -6,9 +6,9 @@ import {
 } from '../../agent/claude';
 import {
     CONTROL,
-    MAX_LENGTH,
     hasOtherKeys,
     isRecord,
+    MAX_LENGTH,
     normaliseList,
     textProblem,
 } from './settings';
@@ -20,6 +20,7 @@ const MAX_TURNS = 10;
 
 /** Controls and bidi characters, apart from tab and newline. */
 const CONTROL_IN_FILE =
+    // oxlint-disable-next-line no-control-regex -- matching control characters is the point
     /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/;
 
 export const mergeSchema = {

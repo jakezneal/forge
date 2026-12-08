@@ -102,7 +102,7 @@ export const ignoreSuffix = (contents: string, missing: string[]): string => {
         return `${block}${eol}`;
     }
 
-    const endsWithNewline = /\n$/.test(text);
+    const endsWithNewline = text.endsWith('\n');
     // The file already ends with an empty line, so it needs no separator.
     const endsWithBlankLine = /(^|\n)\r?\n$/.test(text);
     const separator = endsWithBlankLine

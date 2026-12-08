@@ -59,6 +59,8 @@ Node.js 22.13 or later (22.18 or later for oxlint to load its TypeScript config)
 pnpm install
 pnpm test        # Vitest on temporary fixture projects
 pnpm typecheck
+pnpm lint        # oxlint with @jakezneal/oxlint-config
+pnpm run check   # Prettier check
 pnpm build       # tsdown to dist/
 pnpm play add prettier   # run the CLI from source
 ```

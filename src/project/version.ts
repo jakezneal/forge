@@ -1,6 +1,6 @@
-import { readPackageVersion } from '@jakezneal/cli-kit';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readPackageVersion } from '@jakezneal/cli-kit';
 
 export interface Version {
     /** The leading version as written, without any range operator. */

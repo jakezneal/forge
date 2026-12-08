@@ -20,7 +20,7 @@ pnpm pack                    # unverified; runs prepack (pnpm build), then write
 
 ```sh
 # full suite:
-pnpm test                    # verified 08/12/2026; 1057 tests in 39 files, about 30 s
+pnpm test                    # verified 08/12/2026; 1058 tests in 39 files
 # single file or test:
 pnpm vitest run test/<file>.test.ts           # verified 07/12/2026
 pnpm vitest run -t "test name"                # unverified
@@ -32,8 +32,11 @@ pnpm vitest run -t "test name"                # unverified
 pnpm typecheck               # verified 07/12/2026; tsc --noEmit over src, test and vitest.config.ts
 pnpm exec prettier --check src test vitest.config.ts tsconfig.json   # verified 07/12/2026; check only. The project-wide "**/*.{ts,md,json}" glob fails on 23 shield and agent .md files
 pnpm exec prettier --find-config-path package.json                  # verified 07/12/2026; prints prettier.config.mjs
-pnpm format                  # unverified; prettier --write on ts, md and json. Rewrites files
-pnpm lint                    # unverified; eslint . --max-warnings 0. ESLint is not installed, so this fails
+pnpm format                  # never run it: its glob rewrites shield and agent .md files; prettier --write on ts, md and json. Rewrites files
+pnpm lint                    # verified 08/12/2026; oxlint --deny-warnings, 0 findings on 96 files. In agent shells (AI_AGENT or CLAUDECODE set) oxlint prints no summary: use `env -u AI_AGENT -u CLAUDECODE pnpm lint` or rely on the exit code
+pnpm lint:fix                # verified 08/12/2026 on a scratch copy; oxlint --fix
+pnpm run check               # verified 08/12/2026; Prettier --check over src, test, configs, package.json, README.md, .changeset, .github, prettier.config.mjs, oxlint.config.ts
+pnpm pack --dry-run          # verified 08/12/2026; tarball is dist/** plus CHANGELOG.md, LICENSE, package.json, README.md
 ```
 
 ## Run locally

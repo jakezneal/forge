@@ -4,12 +4,12 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { ForgeError } from '../src/errors';
 import {
     CONFIG_FILES,
-    ESLINT_FILES,
     detectConfig,
+    ESLINT_FILES,
     eslintSources,
 } from '../src/tools/oxlint/detect';
 import { PACKAGES, spec } from '../src/tools/oxlint/packages';
-import { SCRIPTS, planOxlint } from '../src/tools/oxlint/plan';
+import { planOxlint, SCRIPTS } from '../src/tools/oxlint/plan';
 import { cleanupProjects, createProject, snapshot } from './helpers/project';
 
 afterEach(cleanupProjects);

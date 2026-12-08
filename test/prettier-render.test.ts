@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import sharedConfig from '@jakezneal/prettier-config';
 import { format } from 'prettier';
 import { describe, expect, test } from 'vitest';
 import { LOCKFILES } from '../src/tools/prettier/ignore';
+import { PACKAGEJSON, SORT_IMPORTS } from '../src/tools/prettier/plugins';
 import {
     appendIgnore,
     manualSnippet,
@@ -187,6 +190,20 @@ export default config;
             expect(await formatted(text)).toBe(text);
         },
     );
+
+    test("Forge's own prettier.config.mjs is what Forge writes", () => {
+        const own = readFileSync(
+            fileURLToPath(new URL('../prettier.config.mjs', import.meta.url)),
+            'utf8',
+        );
+
+        expect(own).toBe(
+            renderConfig({
+                plugins: [PACKAGEJSON, SORT_IMPORTS],
+                overrides: {},
+            }),
+        );
+    });
 });
 
 describe('renderIgnore', () => {

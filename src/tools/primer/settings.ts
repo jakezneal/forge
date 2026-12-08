@@ -44,6 +44,7 @@ export const MAX_LENGTH = 200;
 export const MAX_ITEMS = 15;
 
 /** C0 and C1 controls, and the bidi embeddings, overrides and isolates. */
+// oxlint-disable-next-line no-control-regex -- matching control characters is the point
 export const CONTROL = /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/;
 
 const KEYS = FIELDS.map((field) => field.key);

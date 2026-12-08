@@ -1,8 +1,8 @@
 import {
     lstatSync,
     mkdtempSync,
-    readFileSync,
     readdirSync,
+    readFileSync,
     realpathSync,
     rmSync,
     utimesSync,

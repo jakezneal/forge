@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PrimerContextError, prime } from '@jakezneal/primer';
+import { prime, PrimerContextError } from '@jakezneal/primer';
 import { ForgeError } from '../../errors';
 import { AGENTS_FILE, CLAUDE_FILE } from './detect';
 import type { PrimerSettings } from './settings';

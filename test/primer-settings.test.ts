@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { ForgeError } from '../src/errors';
-import { FIELDS, describeContext, fieldFor } from '../src/tools/primer/fields';
+import { describeContext, fieldFor, FIELDS } from '../src/tools/primer/fields';
 import {
-    STAND_IN,
     checkFields,
     checkSettings,
     itemProblem,
     normaliseText,
     settingsFromDefaults,
+    STAND_IN,
     textProblem,
     type PrimerDefaults,
     type PrimerSettings,

@@ -1,5 +1,5 @@
 import { log, note, spinner } from '@clack/prompts';
-import { PROMPT_CANCELLED, confirm, select, text } from '@jakezneal/cli-kit';
+import { confirm, PROMPT_CANCELLED, select, text } from '@jakezneal/cli-kit';
 import {
     AgentError,
     findClaude,
@@ -11,9 +11,9 @@ import { gatherContext } from './gather';
 import { mergeAgents, type MergeInput } from './merge';
 import type { AgentsChoice, MergeOutcome } from './plan';
 import {
-    MAX_ITEMS,
     itemProblem,
     listProblem,
+    MAX_ITEMS,
     normaliseList,
     normaliseText,
     textProblem,

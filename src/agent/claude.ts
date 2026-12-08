@@ -246,8 +246,10 @@ export const runClaude: ClaudeRunner = (
             }
 
             settled = true;
+            // oxlint-disable-next-line no-use-before-define -- settle only runs after the executor has finished
             clearTimeout(timer);
             process.removeListener('exit', onForgeExit);
+            // oxlint-disable-next-line no-use-before-define -- settle only runs after the executor has finished
             signal?.removeEventListener('abort', onAbort);
 
             if ('reason' in result) {

@@ -1,8 +1,8 @@
 import { log } from '@clack/prompts';
 import {
+    confirm,
     PROMPT_CANCELLED,
     PROMPT_NEEDS_TERMINAL,
-    confirm,
     promptScope,
 } from '@jakezneal/cli-kit';
 import { defineCommand } from 'citty';
