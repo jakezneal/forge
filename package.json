@@ -1,6 +1,6 @@
 {
     "name": "@jakezneal/forge",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "CLI and library that sets up my frequently used tools and configs in any given codebase",
     "keywords": [
         "cli",
