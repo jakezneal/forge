@@ -26,7 +26,10 @@ const fail = (error: unknown): void => {
     log.error(error instanceof Error ? error.message : String(error));
 };
 
-/** Validates the requested tools, without duplicates, in the order given. */
+/**
+ * Validates the requested tools and returns each once, in the registry's
+ * order (whatever order they were given in), so Prettier runs before ESLint.
+ */
 const requestedTools = (names: string[]): Tool[] | undefined => {
     const unique = [...new Set(names)];
     const unknown = unique.find((name) => !Object.hasOwn(tools, name));
@@ -37,7 +40,9 @@ const requestedTools = (names: string[]): Tool[] | undefined => {
         return undefined;
     }
 
-    return unique.map((name) => tools[name] as Tool);
+    return toolNames
+        .filter((name) => unique.includes(name))
+        .map((name) => tools[name] as Tool);
 };
 
 export const add = defineCommand({

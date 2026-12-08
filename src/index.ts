@@ -4,6 +4,13 @@ export type {
     InstallCommand,
     PackageManagerType,
 } from './project/package-manager';
+export { addEslint } from './tools/eslint';
+export type {
+    AddEslintOptions,
+    AddEslintResult,
+    EslintConfigResult,
+    EslintPlan,
+} from './tools/eslint';
 export { addPrettier } from './tools/prettier';
 export type {
     AddPrettierOptions,

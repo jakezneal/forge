@@ -1,10 +1,10 @@
-import { isRecord } from '@jakezneal/cli-kit';
 import { join } from 'node:path';
 import { ForgeError } from '../../errors';
 import { removeFile, replaceFile, writeNewFile } from '../../project/files';
 import { runInstall, type Installer } from '../../project/install';
 import { readManifest, writeManifest } from '../../project/package-json';
 import type { PackageManagerType } from '../../project/package-manager';
+import { scriptsOf } from '../../project/scripts';
 import type { ManualReason } from './detect';
 import { IGNORE_FILE, inspectIgnore } from './ignore';
 import {
@@ -88,19 +88,6 @@ const configResult = (plan: PrettierPlan): PrettierConfigResult => {
                 snippet: manualSnippet(plan.plugins),
             };
     }
-};
-
-/** The `scripts` object, an empty one if there is none, or undefined if it isn't an object. */
-const scriptsOf = (
-    manifest: Record<string, unknown>,
-): Record<string, unknown> | undefined => {
-    if (manifest.scripts === undefined) {
-        return {};
-    }
-
-    return isRecord(manifest.scripts) && !Array.isArray(manifest.scripts)
-        ? manifest.scripts
-        : undefined;
 };
 
 const forceMessage = (plan: PrettierPlan): string =>

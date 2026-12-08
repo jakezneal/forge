@@ -31,7 +31,8 @@ const forgeVersion = (
 
 /**
  * A stand-in package manager: logs its arguments and, like a real one, adds
- * the packages to devDependencies. Exits with FAKE_PM_EXIT when that is set.
+ * the packages to devDependencies, with the range given after the last `@`
+ * (or `^3.0.0` without one). Exits with FAKE_PM_EXIT when that is set.
  */
 const fakePackageManager = `#!/usr/bin/env node
 const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
@@ -40,8 +41,13 @@ appendFileSync(process.env.FAKE_PM_LOG, JSON.stringify(args) + '\\n');
 if (process.env.FAKE_PM_EXIT) process.exit(Number(process.env.FAKE_PM_EXIT));
 const manifest = JSON.parse(readFileSync('package.json', 'utf-8'));
 manifest.devDependencies = manifest.devDependencies || {};
-for (const name of args.slice(1).filter((arg) => !arg.startsWith('-'))) {
-    manifest.devDependencies[name] = '^3.0.0';
+for (const spec of args.slice(1).filter((arg) => !arg.startsWith('-'))) {
+    const at = spec.lastIndexOf('@');
+    if (at > 0) {
+        manifest.devDependencies[spec.slice(0, at)] = spec.slice(at + 1);
+    } else {
+        manifest.devDependencies[spec] = '^3.0.0';
+    }
 }
 writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\\n');
 `;
@@ -137,7 +143,9 @@ describe('tool names (AC2)', () => {
         const { status, output, fake } = run(cwd, ['add', 'nope', '--yes']);
 
         expect(status).toBe(1);
-        expect(output).toContain('Unknown tool "nope". Available: prettier.');
+        expect(output).toContain(
+            'Unknown tool "nope". Available: prettier, eslint.',
+        );
         expect(snapshot(cwd)).toEqual(before);
         expect(calls(fake)).toEqual([]);
     });
@@ -321,5 +329,140 @@ describe('without a terminal (AC17)', () => {
         expect(output).not.toContain('Forge needs a terminal');
         expect(snapshot(cwd)).toEqual(before);
         expect(calls(fake)).toEqual([]);
+    });
+});
+
+describe('forge add eslint', () => {
+    const basic = '@jakezneal/eslint-config-basic';
+    const typescript = { devDependencies: { typescript: '^5' } };
+
+    posixOnly('forge add --help lists eslint (AC1)', () => {
+        const { status, output } = run(createProject(), ['add', '--help']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('prettier, eslint');
+    });
+
+    posixOnly(
+        'runs Prettier before ESLint, whatever the order given (AC2)',
+        () => {
+            const cwd = createProject({ manifest: typescript });
+            const { status, fake } = run(cwd, [
+                'add',
+                'eslint',
+                'prettier',
+                'eslint',
+                '--yes',
+            ]);
+
+            expect(status).toBe(0);
+            expect(calls(fake)).toEqual([
+                [
+                    'add',
+                    '--save-dev',
+                    'prettier',
+                    '@jakezneal/prettier-config',
+                    'prettier-plugin-organize-imports',
+                ],
+                [
+                    'add',
+                    '--save-dev',
+                    'eslint@^9.30.1',
+                    'typescript-eslint@^8.74.0',
+                    `${basic}@^0.2.0`,
+                    'eslint-config-prettier@^10.1.1',
+                ],
+            ]);
+            expect(readText(cwd, 'eslint.config.mjs')).toContain(
+                'eslint-config-prettier/flat',
+            );
+        },
+    );
+
+    posixOnly("doesn't run ESLint when Prettier stops (AC2)", () => {
+        const cwd = createProject({
+            manifest: {
+                devDependencies: { typescript: '^5', prettier: '^2.0.0' },
+            },
+        });
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, [
+            'add',
+            'eslint',
+            'prettier',
+            '--yes',
+        ]);
+
+        expect(status).toBe(1);
+        expect(output).toContain('Prettier 2.0.0 is installed.');
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('sets up a fresh project (AC3)', () => {
+        const cwd = createProject({ manifest: typescript });
+        const { status, output, fake } = run(cwd, ['add', 'eslint', '--yes']);
+
+        expect(status).toBe(0);
+        expect(calls(fake)).toEqual([
+            [
+                'add',
+                '--save-dev',
+                'eslint@^9.30.1',
+                'typescript-eslint@^8.74.0',
+                `${basic}@^0.2.0`,
+            ],
+        ]);
+        expect(readText(cwd, 'eslint.config.mjs')).toContain('...basic];');
+        expect(readJson(cwd, 'package.json').scripts).toEqual({
+            lint: 'eslint . --max-warnings 0',
+            'lint:fix': 'eslint . --fix',
+        });
+        expect(output).toContain('Created eslint.config.mjs');
+        expect(output).toContain('Added scripts: lint, lint:fix');
+    });
+
+    posixOnly('stops on ESLint 8 with nothing changed (AC8)', () => {
+        const cwd = createProject({
+            manifest: {
+                devDependencies: { typescript: '^5', eslint: '^8.0.0' },
+            },
+        });
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'eslint', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            'ESLint 8.0.0 is installed. Forge needs ESLint 9, so upgrade ESLint and move to a flat config (eslint.config.*) first: https://eslint.org/docs/latest/use/configure/migration-guide',
+        );
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('without a terminal, exits 1 and changes nothing (AC15)', () => {
+        const cwd = createProject({ manifest: typescript });
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'eslint']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            'Forge needs a terminal to confirm changes. Pass --yes to apply them without asking.',
+        );
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('reports a second run as already set up (AC13)', () => {
+        const cwd = createProject({ manifest: typescript });
+
+        run(cwd, ['add', 'prettier', 'eslint', '--yes']);
+
+        const before = snapshot(cwd);
+        const { status, output, fake } = run(cwd, ['add', 'eslint']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('ESLint is already set up');
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
     });
 });

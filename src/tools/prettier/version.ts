@@ -1,6 +1,4 @@
-import { readPackageVersion } from '@jakezneal/cli-kit';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { leadingVersion, projectVersion } from '../../project/version';
 
 export interface MajorVersion {
     /** The leading version, without any range operator. */
@@ -8,22 +6,18 @@ export interface MajorVersion {
     major: number;
 }
 
+const toMajor = (
+    found: { version: string; major: number } | undefined,
+): MajorVersion | undefined =>
+    found && { version: found.version, major: found.major };
+
 /**
  * The leading version of a version or range, such as `2.0.0` from `^2.0.0`.
  * Ranges it can't read, such as `catalog:`, `workspace:*` or `<3`, give
  * `undefined`.
  */
-export const majorVersion = (range: string): MajorVersion | undefined => {
-    const match = /^\s*(?:[~^]|>=?|=)?\s*v?((\d+)(?:\.(?:\d+|x|\*)){0,2})/.exec(
-        range,
-    );
-
-    if (!match?.[1] || !match[2]) {
-        return undefined;
-    }
-
-    return { version: match[1], major: Number(match[2]) };
-};
+export const majorVersion = (range: string): MajorVersion | undefined =>
+    toMajor(leadingVersion(range));
 
 /**
  * The Prettier version in use: the installed copy in the project root's
@@ -32,13 +26,5 @@ export const majorVersion = (range: string): MajorVersion | undefined => {
 export const prettierVersion = (
     cwd: string,
     declared: string,
-): MajorVersion | undefined => {
-    const installed = readPackageVersion(
-        pathToFileURL(join(cwd, 'node_modules', 'prettier', 'package.json')),
-    );
-
-    return (
-        (installed === undefined ? undefined : majorVersion(installed)) ??
-        majorVersion(declared)
-    );
-};
+): MajorVersion | undefined =>
+    toMajor(projectVersion(cwd, 'prettier', declared));

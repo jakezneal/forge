@@ -2,6 +2,41 @@
 
 Traps future agents and people should avoid. Newest first.
 
+### 07/12/2026: Shared ESLint configs need fixed version ranges
+
+- **Symptom**: `forge add eslint` produces a config that won't load.
+- **Cause**: A bare `eslint` or `typescript` install gets ESLint 10 or TypeScript 7, which `@jakezneal/eslint-config-*` and `typescript-eslint` 8 don't support. Under pnpm's release-age rule, a bare `@jakezneal/eslint-config-basic` resolves to 0.1.1.
+- **How to avoid it**: Use the ranges in `src/tools/eslint/packages.ts`.
+- **How to check**: `npx eslint .` in the target project.
+
+### 07/12/2026: Old shared ESLint configs export one object, not an array
+
+- **Symptom**: `TypeError: Unexpected array` after upgrading the shared config.
+- **Cause**: `-basic` 0.1.x and `-vue` 0.3.x export one config object (used as `[basic]` / `[vue]`); 0.2.0 and 0.4.0 export an array (used as `...basic` / `...vue`). The old versions also lint different files: `-basic` 0.1.x only ESLint's default JavaScript files, `-vue` 0.3.x only `**/*.vue`.
+- **How to avoid it**: Forge never upgrades a shared config that an existing config uses (see decisions).
+- **How to check**: Read the config's export and the installed version.
+
+### 07/12/2026: `eslint-config-prettier/flat` exists only from 10.1.1
+
+- **Symptom**: `Cannot find module 'eslint-config-prettier/flat'`.
+- **Cause**: 10.1.0's exports map lacks `./flat`, and 9.x and 10.0.x have no exports map.
+- **How to avoid it**: Install `^10.1.1`, and upgrade older declared copies.
+- **How to check**: `node_modules/eslint-config-prettier/package.json` version.
+
+### 07/12/2026: ESLint 9 uses the first flat config it finds
+
+- **Symptom**: Rules moved into one config file never apply.
+- **Cause**: ESLint 9 looks for `eslint.config.js`, `.mjs`, `.cjs`, `.ts`, `.mts`, `.cts` in that order and uses the first.
+- **How to avoid it**: Keep one config file, and name the one in use when giving advice.
+- **How to check**: `ls eslint.config.*`.
+
+### 07/12/2026: Package managers change files in the target project
+
+- **Symptom**: `package.json` or `pnpm-workspace.yaml` differ from what Forge asked for.
+- **Cause**: npm saves the resolved version, not the range passed (`eslint@^9.30.1` becomes `^9.39.5`); pnpm keeps the passed range unless the package was already declared. pnpm 12 adds a `minimumReleaseAgeExclude` entry to `pnpm-workspace.yaml` (creating it) when a range needs a version less than 24 hours old, and later Forge runs then add `--workspace-root`.
+- **How to avoid it**: Don't expect exact ranges in tests or manual checks. Treat these as the package manager's changes, not Forge's.
+- **How to check**: Diff `package.json` and `pnpm-workspace.yaml` after an install.
+
 ### 07/12/2026: Testing a failure part-way through a file operation
 
 - **Symptom**: A test meant to cover a failed rename or delete never reaches that step.
@@ -14,7 +49,7 @@ Traps future agents and people should avoid. Newest first.
 - **Symptom**: A `\uFEFF` escape in a test turns into an invisible literal BOM character.
 - **Cause**: Agent file-editing tools can write the character instead of the escape.
 - **How to avoid it**: Use the escape, and check after editing.
-- **How to check**: `LC_ALL=C grep -rln $'\xef\xbb\xbf' src test` prints nothing.
+- **How to check**: `LC_ALL=C grep -rln $'\xef\xbb\xbf' src test` prints nothing. Run it after creating files with the Write tool too, not only after edits (it happened again in a new file in run 2).
 
 ### 07/12/2026: `@jakezneal/prettier-config` 0.2.0 can't be `require`d
 

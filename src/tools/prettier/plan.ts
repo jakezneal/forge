@@ -1,12 +1,5 @@
-import { isRecord } from '@jakezneal/cli-kit';
-import { join } from 'node:path';
 import { ForgeError } from '../../errors';
-import { existingAt } from '../../project/files';
-import {
-    declaredDependencies,
-    readManifest,
-    type Manifest,
-} from '../../project/package-json';
+import { declaredDependencies, readManifest } from '../../project/package-json';
 import {
     detectPackageManager,
     installCommand,
@@ -14,6 +7,7 @@ import {
     type InstallCommand,
     type PackageManagerType,
 } from '../../project/package-manager';
+import { assertManifestWritable, planScripts } from '../../project/scripts';
 import { detectConfig, type ManualReason } from './detect';
 import { inspectIgnore, type Lockfile } from './ignore';
 import { ORGANIZE_IMPORTS, SHARED_CONFIG } from './render';
@@ -81,26 +75,6 @@ const checkPrettierVersion = (
             `Prettier ${found.version} is installed. Forge needs Prettier 3 or later, so upgrade Prettier first.`,
         );
     }
-};
-
-const planScripts = (manifest: Manifest): PrettierPlan['scripts'] => {
-    const names = Object.keys(SCRIPTS) as ScriptName[];
-    const scripts = manifest.scripts;
-
-    // A `scripts` field that isn't an object is left exactly as it is.
-    if (
-        scripts !== undefined &&
-        !(isRecord(scripts) && !Array.isArray(scripts))
-    ) {
-        return { add: [], keep: names };
-    }
-
-    const existing = scripts ?? {};
-
-    return {
-        add: names.filter((name) => !Object.hasOwn(existing, name)),
-        keep: names.filter((name) => Object.hasOwn(existing, name)),
-    };
 };
 
 const planIgnore = (cwd: string): PrettierIgnorePlan => {
@@ -174,18 +148,13 @@ export const planPrettier = (cwd: string): PrettierPlan => {
         (name) => !Object.hasOwn(dependencies, name),
     );
     const packageManager = detectPackageManager(cwd, manifest);
-    const scripts = planScripts(manifest);
+    const scripts = planScripts(manifest, SCRIPTS);
     const needsManifestWrite =
         scripts.add.length > 0 ||
         (config.kind === 'migrate' && config.from.kind === 'package');
 
-    if (
-        needsManifestWrite &&
-        existingAt(join(cwd, 'package.json')) !== 'file'
-    ) {
-        throw new ForgeError(
-            "package.json is a symlink or not a regular file, so Forge can't edit it safely. Nothing was changed.",
-        );
+    if (needsManifestWrite) {
+        assertManifestWritable(cwd);
     }
 
     return {

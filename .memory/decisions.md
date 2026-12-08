@@ -2,6 +2,30 @@
 
 Durable project decisions and why they were made. Newest first.
 
+### 07/12/2026: How `forge add eslint` behaves
+
+- **Decision**: Forge installs fixed ranges (`eslint@^9.30.1`, `typescript-eslint@^8.74.0`, `-basic@^0.2.0` or `-vue@^0.4.0`, `typescript@~6.0.0` only when TypeScript is missing, `eslint-config-prettier@^10.1.1` only when Prettier is declared) and writes `eslint.config.mjs` ignoring `dist/`, `build/` and `coverage/`. It stops with nothing changed on ESLint 8 or older (no migration), ESLint 10, TypeScript outside 4.8.4 to 6.0, or `typescript-eslint` other than 8. Old `.eslintrc*` files and the `eslintConfig` key are left alone with a note.
+- **Context**: The shared configs are flat-config and TypeScript-only, with narrow peer ranges.
+- **Alternatives considered**: Migrating `.eslintrc` rules; stopping when TypeScript is missing; following `.gitignore` via `@eslint/compat`; never adding `eslint-config-prettier`.
+- **Consequences**: TypeScript 7 projects, including Forge itself, can't get the shared ESLint config yet.
+- **Revisit when**: The shared configs support TypeScript 7 and ESLint 10.
+
+### 07/12/2026: `forge add` runs tools in registry order
+
+- **Decision**: Tools run in the order of `src/tools/index.ts` (prettier, then eslint), whatever order they are typed in, so ESLint can see Prettier and add `eslint-config-prettier`.
+- **Context**: ESLint's setup depends on whether Prettier is present.
+- **Alternatives considered**: Running in typed order and passing a "Prettier requested" flag.
+- **Consequences**: New tools must be placed in the registry in dependency order.
+- **Revisit when**: Tools need a real dependency graph.
+
+### 07/12/2026: Never upgrade a shared ESLint config an existing config uses
+
+- **Decision**: When an existing `eslint.config.*` already uses `-basic` or `-vue` at an old version, Forge keeps that version and prints the edit and install needed (`change [vue] to [...vue] … then install …@^0.4.0`). It also skips the "lints TypeScript files only" line then, because the kept version lints other files. Created and hand-written configs are still upgraded.
+- **Context**: Old versions export an object and new ones an array, so upgrading breaks the existing config.
+- **Alternatives considered**: Upgrading with a warning; upgrading silently.
+- **Consequences**: Known limits: an existing config whose shared package isn't declared, and several or symlinked configs on the old version, still get the new range.
+- **Revisit when**: Agent-assisted config merging exists.
+
 ### 07/12/2026: How Forge installs tools
 
 - **Decision**: Forge's own code does the installs. An agent is used only for codebase context for primer and, later, for merging hand-written configs. The agent runs through an installed agent CLI (`claude -p` with read-only tools and `--json-schema`), not the API.
