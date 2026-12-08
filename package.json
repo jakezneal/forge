@@ -16,8 +16,7 @@
     "bugs": "https://github.com/jakezneal/forge/issues",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/jakezneal/forge.git",
-        "directory": "forge"
+        "url": "git+https://github.com/jakezneal/forge.git"
     },
     "type": "module",
     "exports": {
@@ -34,7 +33,6 @@
     },
     "files": [
         "dist",
-        "templates",
         "CHANGELOG.md"
     ],
     "engines": {
@@ -48,7 +46,11 @@
         "lint": "eslint . --max-warnings 0",
         "test": "vitest run",
         "prepack": "pnpm build",
-        "play": "jiti ./src/cli.ts"
+        "play": "jiti ./src/cli.ts",
+        "check": "prettier --check src test vitest.config.ts tsconfig.json package.json README.md .changeset .github",
+        "changeset": "changeset",
+        "version": "changeset version",
+        "release": "pnpm build && changeset publish"
     },
     "publishConfig": {
         "access": "public"
@@ -59,6 +61,7 @@
         "citty": "^0.2.2"
     },
     "devDependencies": {
+        "@changesets/cli": "^3.1.0",
         "@jakezneal/prettier-config": "^0.2.0",
         "@types/node": "^26.6.11",
         "jiti": "^2.7.0",
@@ -67,5 +70,6 @@
         "tsdown": "^0.23.8",
         "typescript": "^7.0.2",
         "vitest": "^5.1.2"
-    }
+    },
+    "packageManager": "pnpm@12.26.0"
 }
