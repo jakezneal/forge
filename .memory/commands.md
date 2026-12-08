@@ -20,7 +20,7 @@ pnpm pack                    # unverified; runs prepack (pnpm build), then write
 
 ```sh
 # full suite:
-pnpm test                    # verified 08/12/2026; 1058 tests in 39 files
+pnpm test                    # verified 08/12/2026; 1174 tests in 42 files
 # single file or test:
 pnpm vitest run test/<file>.test.ts           # verified 07/12/2026
 pnpm vitest run -t "test name"                # unverified
@@ -33,7 +33,7 @@ pnpm typecheck               # verified 07/12/2026; tsc --noEmit over src, test 
 pnpm exec prettier --check src test vitest.config.ts tsconfig.json   # verified 07/12/2026; check only. The project-wide "**/*.{ts,md,json}" glob fails on 23 shield and agent .md files
 pnpm exec prettier --find-config-path package.json                  # verified 07/12/2026; prints prettier.config.mjs
 pnpm format                  # never run it: its glob rewrites shield and agent .md files; prettier --write on ts, md and json. Rewrites files
-pnpm lint                    # verified 08/12/2026; oxlint --deny-warnings, 0 findings on 96 files. In agent shells (AI_AGENT or CLAUDECODE set) oxlint prints no summary: use `env -u AI_AGENT -u CLAUDECODE pnpm lint` or rely on the exit code
+pnpm lint                    # verified 08/12/2026; oxlint --deny-warnings, 0 findings on 101 files. In agent shells (AI_AGENT or CLAUDECODE set) oxlint prints no summary: use `env -u AI_AGENT -u CLAUDECODE pnpm lint` or rely on the exit code
 pnpm lint:fix                # verified 08/12/2026 on a scratch copy; oxlint --fix
 pnpm run check               # verified 08/12/2026; Prettier --check over src, test, configs, package.json, README.md, .changeset, .github, prettier.config.mjs, oxlint.config.ts
 pnpm pack --dry-run          # verified 08/12/2026; tarball is dist/** plus CHANGELOG.md, LICENSE, package.json, README.md
@@ -54,6 +54,10 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - Run the built CLI with a fake package manager: put a script named `pnpm` first on `PATH` that appends `$*` to a log and exits 0, then run `env -u NODE_ENV -u TEST NO_COLOR=1 node /Users/jake/Code/personal/forge/dist/cli.mjs add eslint --yes` from a fixture with a `pnpm-lock.yaml`. Verified 07/12/2026.
 - Drive Hola's five questions plus the confirm in a pseudo-terminal: pipe `sleep 3; \r; sleep 1.5; \r; sleep 1.5; \r; sleep 1.5; <path>\r; sleep 1.5; <prefix>\r; sleep 2; \r` into `script -q /dev/null sh -c 'stty cols 160 rows 50; env -u NODE_ENV -u TEST NO_COLOR=1 node /Users/jake/Code/personal/forge/dist/cli.mjs add hola'`. Verified 08/12/2026.
 - Every Vitest run rewrites `node_modules/.vite/vitest/<hash>/results.json`. Read-only checks can run source through jiti with its file cache off instead. Verified 08/12/2026.
+- Compare a change's build output without touching `dist/`: `./node_modules/.bin/tsdown src/index.ts src/cli.ts --unbundle --dts --no-clean -d <scratch dir>`, then `diff -rq dist <scratch dir>`. Verified 08/12/2026.
+- List test names without running them (to check none were removed): `./node_modules/.bin/vitest list --cache=false --fsModuleCache=false <files>`. Verified 08/12/2026.
+- Primer's own CLI is an offline byte-equality reference: in a copy of the fixture, `node /Users/jake/Code/personal/forge/node_modules/@jakezneal/primer/dist/cli.mjs --yes --description "<d>" [--skills all]`. Verified 08/12/2026.
+- In `expect` harnesses, `log_file` with `log_user 0` captured nothing; use `log_user 1` and redirect stdout to a file. Verified 08/12/2026.
 - In zsh, `${PIPESTATUS[0]}` is empty; run a command on its own to get its exit code.
 - In zsh, an empty unquoted variable is dropped from a command's arguments; run expect harnesses under bash with quoted arguments (a misfire once wrote into `dist/cli.mjs`; rebuild if one does).
 - A read-only focused test run: `./node_modules/.bin/vitest run --cache=false --fsModuleCache=false <files>` writes no Vitest cache. Verified 08/12/2026.

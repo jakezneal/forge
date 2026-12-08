@@ -10,17 +10,17 @@ import {
     FieldProblem,
     hasOtherKeys,
     isRecord,
-    MAX_ITEMS,
     MAX_LENGTH,
+    maxItemsOf,
     type PrimerDefaults,
     type PrimerSettings,
 } from './settings';
 
-/** The fields Claude Code fills in: every field except the name. */
+/** The fields Claude Code fills in: every field except the name and the detected ones. */
 const AGENT_FIELDS = FIELDS.filter((field) => field.agent !== undefined);
 const AGENT_KEYS = AGENT_FIELDS.map((field) => field.key) as Exclude<
     FieldKey,
-    'name'
+    'name' | 'ruleSets' | 'toolingConfig'
 >[];
 
 const MAX_TURNS = 40;
@@ -32,7 +32,10 @@ export interface GatherSchema {
     properties: Record<string, Record<string, unknown>>;
 }
 
-/** The JSON schema for Claude Code's answer, built from `FIELDS`. */
+/**
+ * The JSON schema for Claude Code's answer, built from `FIELDS`. Optional
+ * texts are required too: an empty string means there's nothing to say.
+ */
 export const gatherSchema = (): GatherSchema => ({
     type: 'object',
     additionalProperties: false,
@@ -48,7 +51,7 @@ export const gatherSchema = (): GatherSchema => ({
                   }
                 : {
                       type: 'array',
-                      maxItems: MAX_ITEMS,
+                      maxItems: maxItemsOf(field),
                       items: { type: 'string', maxLength: MAX_LENGTH },
                       description: field.agent,
                   },
@@ -61,7 +64,8 @@ const listOrNone = (items: readonly string[]): string =>
 
 /**
  * The prompt for gathering context. It holds only Forge's fixed text and the
- * detected name, tech stack and commands: never file contents.
+ * detected name, tech stack, commands, rule sets and tooling config: never
+ * file contents.
  */
 export const gatherPrompt = (defaults: PrimerDefaults): string =>
     [
@@ -72,11 +76,14 @@ export const gatherPrompt = (defaults: PrimerDefaults): string =>
         `- Tech stack: ${listOrNone(defaults.techStack)}`,
         `- Baseline commands: ${listOrNone(defaults.baselineCommands)}`,
         `- Definition of Done commands: ${listOrNone(defaults.dodCommands)}`,
+        `- Rule sets: ${listOrNone(defaults.ruleSets)}`,
+        `- Tooling config: ${listOrNone(defaults.toolingConfig)}`,
         '',
         'Rules:',
         "- Report only what the codebase shows. Don't invent rules or commands.",
         '- Never include secrets, credentials, tokens, personal data, or anything from .env files.',
         '- Every value is one line of plain text, 200 characters or fewer. Lists have at most 15 items.',
+        "- Use an empty string or an empty list when the codebase doesn't show it.",
         '- Commands are exact shell commands run from the project root, without backticks.',
         '',
         'Fields:',
@@ -91,8 +98,9 @@ const didntFit = (problem: string): AgentError =>
 
 /**
  * Asks Claude Code, with read-only tools, to describe the project at `cwd`.
- * Resolves the checked settings, with the detected name. Rejects with
- * `AgentError` when the run fails or the answer doesn't pass every check.
+ * Resolves the checked settings, with the detected name, rule sets and
+ * tooling config. An empty purpose or writing style is left out. Rejects
+ * with `AgentError` when the run fails or the answer doesn't pass every check.
  */
 export const gatherContext = async (
     cwd: string,
@@ -120,7 +128,12 @@ export const gatherContext = async (
     }
 
     try {
-        return { name: defaults.name, ...checkFields(answer, AGENT_KEYS) };
+        return {
+            name: defaults.name,
+            ruleSets: defaults.ruleSets,
+            toolingConfig: defaults.toolingConfig,
+            ...checkFields(answer, AGENT_KEYS),
+        };
     } catch (error) {
         if (error instanceof FieldProblem) {
             throw didntFit(`${error.label}: ${error.problem}`);

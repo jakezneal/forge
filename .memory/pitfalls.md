@@ -136,12 +136,47 @@ Traps future agents and people should avoid. Newest first.
 - **How to avoid it**: Stop children from a `process.once('exit')` hook, and abort them from `spinner({ onCancel })`, as `runClaude` and `withSpinner` do.
 - **How to check**: the R2 and R5 tests in `test/agent-claude.test.ts`.
 
-### 08/12/2026: Primer 0.1.0 quirks
+### 08/12/2026: Primer quirks (0.1.0, still true in 0.3.0)
 
 - **Symptom**: `prime()` rejects a run that only needs `CLAUDE.md`; repository text reaches the terminal.
 - **Cause**: `prime()` checks the whole context even when `AGENTS.md` is skipped, and writes without exclusive create or atomic replace. `detectContext` returns the `package.json` name with only the ends trimmed.
 - **How to avoid it**: Render into a temp folder with a stand-in context; treat the detected name as untrusted text.
 - **How to check**: `src/tools/primer/render.ts`, `detect.ts`.
+
+### 08/12/2026: Primer 0.3.0 renders from the folder it runs in
+
+- **Symptom**: `AGENTS.md` rendered in an empty temp folder lacks the Hola command or the dependency-file line, or differs from `prime()` run in the project.
+- **Cause**: `prime()` runs `detectContext` again on its `cwd`; the Hola command and the dependency-file phrase come only from that, not from the context. `parsePrimerContext` also rejects `""` texts.
+- **How to avoid it**: Write stand-in files in the temp folder and check the detection matches (as `src/tools/primer/render.ts` does). Leave optional texts out rather than sending them empty.
+- **How to check**: compare with Primer's own CLI in a copy: `node node_modules/@jakezneal/primer/dist/cli.mjs --yes --description "<d>" [--skills all]`, then `cmp`.
+
+### 08/12/2026: `pnpm add` rewrites `minimumReleaseAgeExclude` entries
+
+- **Symptom**: `pnpm-workspace.yaml` gains `'<pkg>@<old> || <new>'` after upgrading a package.
+- **Cause**: `pnpm add <pkg>@<new range>` extends an existing exclude entry instead of replacing it.
+- **How to avoid it**: Trim the entry to the new version by hand.
+- **How to check**: `git diff pnpm-workspace.yaml` after `pnpm add`.
+
+### 08/12/2026: Recursive `mkdirSync` follows a swapped parent symlink
+
+- **Symptom**: Folders get created inside a symlink's target after `.claude` is swapped for a symlink mid-write.
+- **Cause**: `mkdirSync(..., { recursive: true })` recreates missing parents through whatever the path now resolves to.
+- **How to avoid it**: Create staging subfolders one level at a time, as `src/tools/primer/skills.ts` does.
+- **How to check**: `test/primer-skills.test.ts`, ".claude swapped for a symlink while staging".
+
+### 08/12/2026: `chmod 000` on a folder fails `lstat` on its children
+
+- **Symptom**: Code that guards only the parent folder still crashes with EACCES.
+- **Cause**: `lstat` of the folder itself succeeds; `lstat` of anything inside it fails.
+- **How to avoid it**: Treat errors other than ENOENT on child paths as "can't inspect" too (`inspectSkills` in `src/tools/primer/detect.ts`). In tests, use `test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)` and restore the mode in a `finally`, or cleanup can't remove the folder.
+- **How to check**: `test/primer-detect.test.ts`, "a folder Forge cannot search is blocked".
+
+### 08/12/2026: clack 1.9.0 multiselect hints
+
+- **Symptom**: An option's hint (such as `suggested`) disappears.
+- **Cause**: `multiselect` shows an option's `hint` only while it's ticked or focused.
+- **How to avoid it**: Don't carry meaning only in a hint on options that may be unticked.
+- **How to check**: `node_modules/@clack/prompts/dist/index.mjs` around line 480.
 
 ### 08/12/2026: `prettier-plugin-organize-imports` and TypeScript
 

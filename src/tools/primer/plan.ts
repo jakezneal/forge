@@ -1,8 +1,11 @@
+import { detectContext, listSkills, suggestSkills } from '@jakezneal/primer';
 import { ForgeError } from '../../errors';
 import {
     detectDefaults,
     inspectAgents,
     inspectClaude,
+    inspectSkills,
+    renderBasis,
     type AgentsState,
     type ClaudeState,
     type ExistingText,
@@ -16,6 +19,7 @@ import {
     type PrimerDefaults,
     type PrimerSettings,
 } from './settings';
+import type { SkillTree } from './skills';
 import {
     lineDiff,
     lostLines,
@@ -46,10 +50,24 @@ export type PrimerMerge = (
     input: MergeInput,
 ) => MergeOutcome | Promise<MergeOutcome>;
 
+/** Primer's skills Forge can add, and which of them suit the project. */
+export interface PrimerSkillOffer {
+    /** Every bundled skill with nothing at its `.claude/skills/<name>` path, in name order. */
+    offered: string[];
+    /** The offered skills Primer suggests for the project's rule sets. */
+    suggested: string[];
+}
+
+/** Asks which of the offered skills to add. */
+export type PrimerChooseSkills = (
+    offer: PrimerSkillOffer,
+) => string[] | Promise<string[]>;
+
 export interface PlanPrimerOptions {
     answer?: PrimerAnswer;
     chooseAgents?: PrimerChooseAgents;
     merge?: PrimerMerge;
+    chooseSkills?: PrimerChooseSkills;
 }
 
 /** Why Forge leaves `AGENTS.md` alone without asking. */
@@ -90,12 +108,26 @@ export type ClaudePlan =
     | { action: 'imports' }
     | { action: 'left'; reason: ClaudeLeftReason };
 
+export interface SkillsPlan {
+    /** The chosen skills, as Primer installs them, in name order. */
+    install: SkillTree[];
+    /** Suggested skills that were offered but not chosen. */
+    suggested: string[];
+    /**
+     * True when `.claude` or `.claude/skills` exists and isn't a real folder,
+     * or Forge can't look inside it (an error other than ENOENT, such as
+     * EACCES), so nothing was offered.
+     */
+    blocked: boolean;
+}
+
 export interface PrimerPlan {
     cwd: string;
     /** The confirmed context, when `AGENTS.md` is created, merged or replaced. */
     settings?: PrimerSettings;
     agents: AgentsPlan;
     claude: ClaudePlan;
+    skills: SkillsPlan;
     /** True when lines of the existing `AGENTS.md` aren't in the new one. */
     destructive: boolean;
 }
@@ -188,6 +220,37 @@ const mergePlan = async (
     }
 };
 
+/** The chosen skills, checked against the offer, once each and in name order. */
+const chooseFrom = async (
+    offer: PrimerSkillOffer,
+    chooseSkills: PrimerChooseSkills | undefined,
+): Promise<string[]> => {
+    if (!chooseSkills || offer.offered.length === 0) {
+        return [];
+    }
+
+    const chosen: unknown = await chooseSkills({
+        offered: [...offer.offered],
+        suggested: [...offer.suggested],
+    });
+
+    if (!Array.isArray(chosen)) {
+        throw new ForgeError(
+            "Forge can't use that skills choice. Return a list of skill names.",
+        );
+    }
+
+    for (const name of chosen) {
+        if (!offer.offered.includes(name as string)) {
+            throw new ForgeError(
+                `Forge can't add the skill "${String(name)}": it wasn't one of the skills offered.`,
+            );
+        }
+    }
+
+    return offer.offered.filter((name) => chosen.includes(name));
+};
+
 const claudePlan = (
     claude: ClaudeState,
     agents: AgentsState,
@@ -217,15 +280,21 @@ const claudePlan = (
  * Reads the project and works out what `addPrimer` would do. Writes nothing
  * in the project: Primer renders into a private temp folder. Asks through
  * the callbacks only when they're needed, in this order: what to do with an
- * existing `AGENTS.md`, then the context, then the merge. Throws `ForgeError`
- * when Forge must stop before changing anything.
+ * existing `AGENTS.md`, then the context, then the skills, then the merge.
+ * Throws `ForgeError` when Forge must stop before changing anything.
  */
 export const planPrimer = async (
     cwd: string,
-    { answer, chooseAgents, merge }: PlanPrimerOptions = {},
+    { answer, chooseAgents, merge, chooseSkills }: PlanPrimerOptions = {},
 ): Promise<PrimerPlan> => {
+    const detected = detectContext(cwd);
+    // From the same snapshot as detection, so a change to package.json while
+    // Forge asks can't make the render check fail.
+    const basis = renderBasis(cwd, detected);
     const agentsState = inspectAgents(cwd);
     const claudeState = inspectClaude(cwd);
+    const available = listSkills();
+    const skillsState = inspectSkills(cwd, available);
     const decision = await decide(agentsState, chooseAgents);
 
     if (decision === 'merge' && !merge) {
@@ -241,15 +310,27 @@ export const planPrimer = async (
         decision === 'merge' ||
         decision === 'replace'
     ) {
-        const defaults = detectDefaults(cwd);
+        const defaults = detectDefaults(cwd, detected);
 
         settings = answer
             ? checkSettings(await answer(defaults))
             : settingsFromDefaults(defaults);
     }
 
+    const blocked = skillsState.kind === 'blocked';
+    const offered = blocked
+        ? []
+        : available.filter((name) => !skillsState.present.includes(name));
+    const suggestions = suggestSkills(settings?.ruleSets ?? detected.ruleSets);
+    const offer: PrimerSkillOffer = {
+        offered,
+        suggested: offered.filter((name) => suggestions.includes(name)),
+    };
+    const chosen = await chooseFrom(offer, chooseSkills);
+
     const rendered = await renderPrimer(
         settings ?? { name: STAND_IN_NAME, ...STAND_IN },
+        { basis, skills: chosen },
     );
 
     let agents: AgentsPlan;
@@ -282,6 +363,11 @@ export const planPrimer = async (
         ...(settings === undefined ? {} : { settings }),
         agents,
         claude: claudePlan(claudeState, agentsState, rendered.claudeMd),
+        skills: {
+            install: rendered.skills,
+            suggested: offer.suggested.filter((name) => !chosen.includes(name)),
+            blocked,
+        },
         destructive:
             (agents.action === 'merge' || agents.action === 'replace') &&
             agents.lost.length > 0,

@@ -192,8 +192,8 @@ importers:
         specifier: ^0.1.0
         version: 0.1.0
       '@jakezneal/primer':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.3.0
+        version: 0.3.0
       citty:
         specifier: ^0.2.2
         version: 0.2.2
@@ -377,8 +377,8 @@ packages:
     peerDependencies:
       prettier: ^3.6.2
 
-  '@jakezneal/primer@0.1.0':
-    resolution: {integrity: sha512-kGEV0Qc5Nd7aB36chbmPQtrfW/pN6yhaJpOjcYZON2dXm0S8l0nbK+zOcx1TFc/xtef5l3t44u+YgB5l6kWx9g==}
+  '@jakezneal/primer@0.3.0':
+    resolution: {integrity: sha512-enH2UN13/9B7c6Dpbkpq2payT9dpKhSjB9n4XUNTtfqaHqQRjs/if8Rzn8oLY7qv0JFShMcznXF7CrjkmVAdTg==}
     engines: {node: '>=22.13.0'}
     hasBin: true
 
@@ -1513,7 +1513,7 @@ snapshots:
     dependencies:
       prettier: 3.10.2
 
-  '@jakezneal/primer@0.1.0':
+  '@jakezneal/primer@0.3.0':
     dependencies:
       '@clack/prompts': 1.9.0
       '@jakezneal/cli-kit': 0.1.0

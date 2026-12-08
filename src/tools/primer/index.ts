@@ -10,9 +10,11 @@ import {
     type ClaudeLeftReason,
     type PrimerAnswer,
     type PrimerChooseAgents,
+    type PrimerChooseSkills,
     type PrimerMerge,
     type PrimerPlan,
 } from './plan';
+import { installSkill } from './skills';
 
 export interface AddPrimerOptions {
     /** The project root. Defaults to `process.cwd()`. */
@@ -35,6 +37,12 @@ export interface AddPrimerOptions {
     chooseAgents?: PrimerChooseAgents;
     /** Merges Primer's `AGENTS.md` into the existing one. Needed to choose `merge`. */
     merge?: PrimerMerge;
+    /**
+     * Asks which of Primer's skills to add to `.claude/skills`, only when at
+     * least one can be added. Without it, no skill is added, and the result
+     * names the suggested ones.
+     */
+    chooseSkills?: PrimerChooseSkills;
 }
 
 export type AgentsResult =
@@ -52,11 +60,25 @@ export type ClaudeResult =
     | { action: 'imports' }
     | { action: 'left'; reason: ClaudeLeftReason };
 
+export interface SkillsResult {
+    /** The skills Forge added to `.claude/skills`, in name order. */
+    installed: string[];
+    /** Suggested skills that were offered but not installed. */
+    suggested: string[];
+    /**
+     * True when `.claude` or `.claude/skills` exists and isn't a real folder,
+     * or Forge can't look inside it (an error other than ENOENT, such as
+     * EACCES), so no skill was offered.
+     */
+    blocked: boolean;
+}
+
 export interface AddPrimerResult {
     /** True when `confirm` returned false. `agents` and `claude` then say what Forge planned. */
     declined: boolean;
     agents: AgentsResult;
     claude: ClaudeResult;
+    skills: SkillsResult;
     files: { written: string[]; changed: string[] };
 }
 
@@ -90,9 +112,10 @@ const claudeResult = ({ claude }: PrimerPlan): ClaudeResult => {
     }
 };
 
-const hasChanges = ({ agents, claude }: PrimerPlan): boolean =>
+const hasChanges = ({ agents, claude, skills }: PrimerPlan): boolean =>
     ['create', 'merge', 'replace'].includes(agents.action) ||
-    ['create', 'prepend'].includes(claude.action);
+    ['create', 'prepend'].includes(claude.action) ||
+    skills.install.length > 0;
 
 /** Rethrows a failure after a write, saying what Forge had already done. */
 const stoppedAfter = (error: unknown, done: string[]): Error => {
@@ -122,12 +145,14 @@ const assertUnchanged = (cwd: string, name: string, bytes: Buffer): void => {
 };
 
 /**
- * Sets up Primer's agent instructions (`AGENTS.md` and `CLAUDE.md`) in the
- * project at `cwd`. Plans first (asking through the callbacks, if given),
- * then confirms (if `confirm` is given), and only then writes: `AGENTS.md`
- * first, then `CLAUDE.md`. New files use exclusive create; existing ones are
- * replaced atomically, keeping their mode, and only when their bytes haven't
- * changed since planning. Never installs anything, never touches
+ * Sets up Primer's agent instructions (`AGENTS.md` and `CLAUDE.md`) and any
+ * chosen skills in the project at `cwd`. Plans first (asking through the
+ * callbacks, if given), then confirms (if `confirm` is given), and only then
+ * writes: `AGENTS.md` first, then `CLAUDE.md`, then each skill. New files
+ * use exclusive create; existing ones are replaced atomically, keeping their
+ * mode, and only when their bytes haven't changed since planning. A skill is
+ * written only where nothing is at `.claude/skills/<name>`, and an existing
+ * skill folder is never changed. Never installs anything, never touches
  * `package.json`, and never writes through a symlink. Prints nothing and
  * starts no process; the result says what changed.
  */
@@ -137,13 +162,24 @@ export const addPrimer = async ({
     answer,
     chooseAgents,
     merge,
+    chooseSkills,
 }: AddPrimerOptions = {}): Promise<AddPrimerResult> => {
-    const plan = await planPrimer(cwd, { answer, chooseAgents, merge });
+    const plan = await planPrimer(cwd, {
+        answer,
+        chooseAgents,
+        merge,
+        chooseSkills,
+    });
 
     const result: AddPrimerResult = {
         declined: false,
         agents: agentsResult(plan),
         claude: claudeResult(plan),
+        skills: {
+            installed: [],
+            suggested: plan.skills.suggested,
+            blocked: plan.skills.blocked,
+        },
         files: { written: [], changed: [] },
     };
 
@@ -180,10 +216,18 @@ export const addPrimer = async ({
         if (claude.action === 'create') {
             writeNewFile(claudePath, claude.after);
             result.files.written.push(CLAUDE_FILE);
+            done.push(`created ${CLAUDE_FILE}`);
         } else if (claude.action === 'prepend') {
             assertUnchanged(cwd, CLAUDE_FILE, claude.before);
             replaceFile(claudePath, claude.after);
             result.files.changed.push(CLAUDE_FILE);
+            done.push(`added @${AGENTS_FILE} to ${CLAUDE_FILE}`);
+        }
+
+        for (const tree of plan.skills.install) {
+            installSkill(cwd, tree);
+            result.skills.installed.push(tree.name);
+            done.push(`installed skill ${tree.name}`);
         }
     } catch (error) {
         throw stoppedAfter(error, done);
@@ -192,5 +236,10 @@ export const addPrimer = async ({
     return result;
 };
 
-export type { AgentsChoice, MergeOutcome, PrimerPlan } from './plan';
+export type {
+    AgentsChoice,
+    MergeOutcome,
+    PrimerPlan,
+    PrimerSkillOffer,
+} from './plan';
 export type { PrimerDefaults, PrimerSettings } from './settings';

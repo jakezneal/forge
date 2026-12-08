@@ -12,7 +12,7 @@ export const primerTool: Tool = {
     name: 'primer',
     label: 'Primer',
     description:
-        'Agent instructions (AGENTS.md, CLAUDE.md) with @jakezneal/primer',
+        'Agent instructions (AGENTS.md, CLAUDE.md) and skills with @jakezneal/primer',
     run: async ({ cwd, confirm }) =>
         reportResult(
             await addPrimer({
@@ -30,5 +30,8 @@ export const primerTool: Tool = {
                         }),
                 }),
             }),
+            // With `confirm`, the skills chooser is asked whenever there's a
+            // skill to offer, so the suggested ones have already been shown.
+            { skillsAsked: confirm !== undefined },
         ),
 };

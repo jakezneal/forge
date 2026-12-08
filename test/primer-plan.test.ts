@@ -1,11 +1,13 @@
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ForgeError } from '../src/errors';
+import { renderBasis } from '../src/tools/primer/detect';
 import { planPrimer, type PlanPrimerOptions } from '../src/tools/primer/plan';
 import { renderPrimer } from '../src/tools/primer/render';
 import type { PrimerSettings } from '../src/tools/primer/settings';
 import { lineDiff } from '../src/tools/primer/text';
+import { demoSettings, primedAgents } from './helpers/primer';
 import { cleanupProjects, createProject, snapshot } from './helpers/project';
 
 const posixOnly = test.skipIf(process.platform === 'win32');
@@ -19,15 +21,11 @@ const demo = {
     devDependencies: { typescript: '^5.9.0', vitest: '^4.0.0' },
 };
 
-const settings: PrimerSettings = {
-    name: 'demo-lib',
-    description: 'a tiny maths library',
-    techStack: ['TypeScript', 'Vitest'],
-    projectEssentials: [],
-    extraStopRules: [],
-    baselineCommands: ['pnpm run test'],
-    dodCommands: ['pnpm run build'],
-};
+const settings: PrimerSettings = demoSettings;
+
+/** Primer's AGENTS.md for the settings, rendered for the project at `cwd`. */
+const render = async (cwd: string, context = settings) =>
+    renderPrimer(context, { basis: renderBasis(cwd) });
 
 const existingAgents = '# Project notes\n\n- Use tabs.\n';
 
@@ -110,6 +108,11 @@ describe('every AGENTS.md and CLAUDE.md state (AC7, AC8, AC9)', () => {
                 }[claude];
 
                 expect(plan.claude).toEqual(expected);
+                expect(plan.skills).toEqual({
+                    install: [],
+                    suggested: [],
+                    blocked: false,
+                });
                 expect(plan.destructive).toBe(false);
                 expect(snapshot(cwd)).toEqual(before);
             });
@@ -124,19 +127,11 @@ describe('callbacks', () => {
         const plan = await planPrimer(cwd, calls);
 
         expect(calls.chooseAgents).not.toHaveBeenCalled();
-        expect(calls.answer).toHaveBeenCalledWith({
-            name: 'demo-lib',
-            description: 'a tiny maths library',
-            techStack: ['TypeScript', 'Vitest'],
-            projectEssentials: [],
-            extraStopRules: [],
-            baselineCommands: ['pnpm run test'],
-            dodCommands: ['pnpm run build'],
-        });
+        expect(calls.answer).toHaveBeenCalledWith(demoSettings);
         expect(plan.settings).toEqual(settings);
         expect(plan.agents).toEqual({
             action: 'create',
-            after: (await renderPrimer(settings)).agentsMd,
+            after: await primedAgents(cwd, settings),
         });
     });
 
@@ -212,7 +207,7 @@ describe('callbacks', () => {
         const cwd = project('text', 'imports');
         const calls = callbacks('replace');
         const plan = await planPrimer(cwd, calls);
-        const { agentsMd } = await renderPrimer(settings);
+        const { agentsMd } = await render(cwd);
 
         expect(calls.answer).toHaveBeenCalledTimes(1);
         expect(calls.merge).not.toHaveBeenCalled();
@@ -232,7 +227,7 @@ describe('callbacks', () => {
             files: { 'AGENTS.md': '\uFEFF# Notes\r\n' },
         });
         const plan = await planPrimer(cwd, callbacks('replace'));
-        const { agentsMd } = await renderPrimer(settings);
+        const { agentsMd } = await render(cwd);
 
         expect(plan.agents).toMatchObject({
             action: 'replace',
@@ -243,7 +238,7 @@ describe('callbacks', () => {
     test('merge: passes both texts and plans the merged one', async () => {
         const cwd = project('text', 'text');
         const calls = callbacks('merge');
-        const { agentsMd } = await renderPrimer(settings);
+        const { agentsMd } = await render(cwd);
         const merged = `${agentsMd}\n### Project notes\n\n- Use tabs.\n`;
 
         calls.merge.mockReturnValue({
@@ -276,7 +271,7 @@ describe('callbacks', () => {
             files: { 'AGENTS.md': '- Use tabs.\n' },
         });
         const calls = callbacks('merge');
-        const { agentsMd } = await renderPrimer(settings);
+        const { agentsMd } = await render(cwd);
 
         calls.merge.mockReturnValue({
             action: 'merged',
@@ -293,7 +288,7 @@ describe('callbacks', () => {
     test('merge: the same content is unchanged', async () => {
         const cwd = project('text', 'imports');
         const calls = callbacks('merge');
-        const { agentsMd } = await renderPrimer(settings);
+        const { agentsMd } = await render(cwd);
 
         writeFileSync(join(cwd, 'AGENTS.md'), agentsMd.replace(/\n/g, '\r\n'));
         calls.merge.mockReturnValue({
@@ -437,5 +432,267 @@ describe('--yes stops (AC5, AC6)', () => {
             agents: { action: 'keep' },
             claude: { action: 'create', after: '@AGENTS.md\n' },
         });
+    });
+});
+
+describe('the skill offer (AC11, AC13, AC14)', () => {
+    const vueHola = {
+        ...demo,
+        devDependencies: {
+            ...demo.devDependencies,
+            '@jakezneal/hola': '^1.11.0',
+            vue: '^3.5.0',
+        },
+    };
+    const holaSettings: PrimerSettings = {
+        ...settings,
+        ruleSets: ['typescript', 'components', 'hola'],
+    };
+    const ALL = [
+        'component-tests-and-stories',
+        'db-migration',
+        'make-component',
+    ];
+    const SUGGESTED = ['component-tests-and-stories', 'make-component'];
+
+    const chooser = (chosen: string[] = []) =>
+        vi.fn<NonNullable<PlanPrimerOptions['chooseSkills']>>(() => chosen);
+
+    test('offers every skill, suggesting from the confirmed settings', async () => {
+        const cwd = createProject({ manifest: demo });
+        const before = snapshot(cwd);
+        const chooseSkills = chooser(['make-component']);
+        const plan = await planPrimer(cwd, {
+            answer: () => holaSettings,
+            chooseSkills,
+        });
+
+        expect(chooseSkills).toHaveBeenCalledWith({
+            offered: ALL,
+            suggested: SUGGESTED,
+        });
+        expect(plan.skills.install.map((tree) => tree.name)).toEqual([
+            'make-component',
+        ]);
+        expect(plan.skills.install[0]?.files.map((file) => file.path)).toEqual([
+            'SKILL.md',
+        ]);
+        expect(plan.skills).toMatchObject({
+            suggested: ['component-tests-and-stories'],
+            blocked: false,
+        });
+        expect(snapshot(cwd)).toEqual(before);
+        expect(existsSync(join(cwd, '.claude'))).toBe(false);
+    });
+
+    test('is asked after the context and before the merge', async () => {
+        const cwd = project('text', 'absent');
+        const calls = callbacks('merge');
+        const chooseSkills = chooser();
+
+        calls.merge.mockReturnValue({ action: 'keep' });
+        await planPrimer(cwd, { ...calls, chooseSkills });
+
+        const order = (mock: { mock: { invocationCallOrder: number[] } }) =>
+            mock.mock.invocationCallOrder[0] ?? 0;
+
+        expect(order(calls.chooseAgents)).toBeLessThan(order(calls.answer));
+        expect(order(calls.answer)).toBeLessThan(order(chooseSkills));
+        expect(order(chooseSkills)).toBeLessThan(order(calls.merge));
+    });
+
+    test('suggests from detection when AGENTS.md is kept', async () => {
+        const cwd = createProject({
+            manifest: vueHola,
+            files: { 'AGENTS.md': existingAgents },
+        });
+        const chooseSkills = chooser();
+        const answer = vi.fn(() => settings);
+
+        const plan = await planPrimer(cwd, {
+            chooseAgents: () => 'keep',
+            answer,
+            chooseSkills,
+        });
+
+        expect(answer).not.toHaveBeenCalled();
+        expect(chooseSkills).toHaveBeenCalledWith({
+            offered: ALL,
+            suggested: SUGGESTED,
+        });
+        expect(plan.skills).toEqual({
+            install: [],
+            suggested: SUGGESTED,
+            blocked: false,
+        });
+    });
+
+    test('a skill folder that exists, of any kind, is not offered', async () => {
+        const cwd = createProject({ manifest: vueHola });
+        const chooseSkills = chooser();
+
+        mkdirSync(join(cwd, '.claude', 'skills', 'make-component'), {
+            recursive: true,
+        });
+        writeFileSync(join(cwd, '.claude', 'skills', 'db-migration'), '');
+
+        const plan = await planPrimer(cwd, {
+            answer: () => holaSettings,
+            chooseSkills,
+        });
+
+        expect(chooseSkills).toHaveBeenCalledWith({
+            offered: ['component-tests-and-stories'],
+            suggested: ['component-tests-and-stories'],
+        });
+        expect(plan.skills.suggested).toEqual(['component-tests-and-stories']);
+    });
+
+    test('nothing left to offer: chooseSkills is not called', async () => {
+        const cwd = createProject({ manifest: demo });
+        const chooseSkills = chooser();
+
+        for (const name of ALL) {
+            mkdirSync(join(cwd, '.claude', 'skills', name), {
+                recursive: true,
+            });
+        }
+
+        await expect(
+            planPrimer(cwd, { answer: () => holaSettings, chooseSkills }),
+        ).resolves.toMatchObject({
+            skills: { install: [], suggested: [], blocked: false },
+        });
+        expect(chooseSkills).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        [
+            '.claude is a file',
+            (cwd: string) => writeFileSync(join(cwd, '.claude'), ''),
+        ],
+        [
+            '.claude/skills is a file',
+            (cwd: string) => {
+                mkdirSync(join(cwd, '.claude'));
+                writeFileSync(join(cwd, '.claude', 'skills'), '');
+            },
+        ],
+    ])('blocked when %s: nothing is offered', async (_name, make) => {
+        const cwd = createProject({ manifest: vueHola });
+        const chooseSkills = chooser();
+
+        make(cwd);
+
+        await expect(
+            planPrimer(cwd, { answer: () => holaSettings, chooseSkills }),
+        ).resolves.toMatchObject({
+            skills: { install: [], suggested: [], blocked: true },
+        });
+        expect(chooseSkills).not.toHaveBeenCalled();
+    });
+
+    posixOnly('blocked when .claude is a symlink to a folder', async () => {
+        const cwd = createProject({ manifest: vueHola });
+
+        mkdirSync(join(cwd, 'real'));
+        symlinkSync('real', join(cwd, '.claude'));
+
+        await expect(
+            planPrimer(cwd, {
+                answer: () => holaSettings,
+                chooseSkills: chooser(),
+            }),
+        ).resolves.toMatchObject({ skills: { blocked: true } });
+    });
+
+    test('without chooseSkills, no skill is installed and the suggested ones are named', async () => {
+        const cwd = createProject({ manifest: vueHola });
+
+        await expect(planPrimer(cwd)).resolves.toMatchObject({
+            skills: { install: [], suggested: SUGGESTED, blocked: false },
+        });
+    });
+
+    test('the chosen skills are rendered once each, in name order', async () => {
+        const cwd = createProject({ manifest: demo });
+        const plan = await planPrimer(cwd, {
+            answer: () => holaSettings,
+            chooseSkills: chooser([
+                'make-component',
+                'db-migration',
+                'make-component',
+            ]),
+        });
+
+        expect(plan.skills.install.map((tree) => tree.name)).toEqual([
+            'db-migration',
+            'make-component',
+        ]);
+        expect(plan.skills.suggested).toEqual(['component-tests-and-stories']);
+    });
+
+    test('a skill that was not offered stops before any change', async () => {
+        const cwd = createProject({ manifest: demo });
+        const before = snapshot(cwd);
+
+        mkdirSync(join(cwd, '.claude', 'skills', 'make-component'), {
+            recursive: true,
+        });
+
+        for (const name of ['make-component', 'tdd']) {
+            await expect(
+                planPrimer(cwd, {
+                    answer: () => holaSettings,
+                    chooseSkills: chooser([name]),
+                }),
+            ).rejects.toThrow(
+                new ForgeError(
+                    `Forge can't add the skill "${name}": it wasn't one of the skills offered.`,
+                ),
+            );
+        }
+
+        expect(snapshot(cwd)).toEqual({ ...before, '.claude': '<dir>' });
+    });
+});
+
+describe('the render basis (R3)', () => {
+    test('comes from the snapshot detection took, before any question', async () => {
+        const manifest = {
+            ...demo,
+            devDependencies: {
+                ...demo.devDependencies,
+                '@jakezneal/hola': '^1.11.0',
+                vue: '^3.5.0',
+            },
+        };
+        const holaSettings: PrimerSettings = {
+            ...settings,
+            ruleSets: ['typescript', 'components', 'hola'],
+        };
+        const cwd = createProject({ manifest });
+        const expected = await primedAgents(cwd, holaSettings);
+        const answer = vi.fn(() => {
+            // The user adds a make:component script while Forge asks.
+            writeFileSync(
+                join(cwd, 'package.json'),
+                JSON.stringify({
+                    ...manifest,
+                    scripts: {
+                        ...manifest.scripts,
+                        'make:component': 'hola make:component',
+                    },
+                }),
+            );
+
+            return holaSettings;
+        });
+
+        expect(expected).toContain('`pnpm exec hola make:component ');
+        await expect(planPrimer(cwd, { answer })).resolves.toMatchObject({
+            agents: { action: 'create', after: expected },
+        });
+        expect(answer).toHaveBeenCalledTimes(1);
     });
 });

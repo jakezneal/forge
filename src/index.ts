@@ -37,4 +37,5 @@ export type {
     PrimerDefaults,
     PrimerPlan,
     PrimerSettings,
+    PrimerSkillOffer,
 } from './tools/primer';

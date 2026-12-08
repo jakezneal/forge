@@ -94,6 +94,9 @@ const reviewBlock = (agents: AgentsPlan): string[] => {
 export const describePlan = (plan: PrimerPlan): string[] => [
     agentsLine(plan.agents),
     claudeLine(plan.claude),
+    ...plan.skills.install.map(
+        ({ name }) => `Add skill ${name} to .claude/skills`,
+    ),
     ...reviewBlock(plan.agents),
 ];
 
@@ -170,15 +173,69 @@ const claudeMessages = (claude: AddPrimerResult['claude']): ToolMessage[] => {
     }
 };
 
-/** The result as lines to report, in the order the changes were made. */
-export const reportResult = (result: AddPrimerResult): ToolMessage[] => {
+export interface ReportOptions {
+    /**
+     * True when a skills chooser was given (Forge ran without --yes), so the
+     * user has already seen the suggested skills and the hint isn't shown.
+     */
+    skillsAsked?: boolean;
+}
+
+const skillsNotes = (
+    { suggested, blocked }: AddPrimerResult['skills'],
+    { skillsAsked = false }: ReportOptions,
+): ToolMessage[] => [
+    ...(blocked
+        ? [
+              {
+                  level: 'info' as const,
+                  text: ".claude/skills isn't a folder Forge can use, so Forge didn't offer Primer's skills",
+              },
+          ]
+        : []),
+    ...(suggested.length > 0 && !skillsAsked
+        ? [
+              {
+                  level: 'info' as const,
+                  text: `Suggested skills for this project: ${suggested.join(', ')}. Run forge add primer without --yes to add them to .claude/skills.`,
+              },
+          ]
+        : []),
+];
+
+/**
+ * The result as lines to report, in the order the changes were made, then
+ * notes on skills. The suggested-skills hint is shown only when no skills
+ * chooser was asked.
+ */
+export const reportResult = (
+    result: AddPrimerResult,
+    options: ReportOptions = {},
+): ToolMessage[] => {
     if (result.declined) {
         return [{ level: 'info', text: 'Left Primer unchanged' }];
     }
 
-    if (result.agents.action === 'kept' && result.claude.action === 'imports') {
-        return [{ level: 'info', text: 'Primer is already set up' }];
+    const { skills } = result;
+
+    if (
+        result.agents.action === 'kept' &&
+        result.claude.action === 'imports' &&
+        skills.installed.length === 0
+    ) {
+        return [
+            { level: 'info', text: 'Primer is already set up' },
+            ...skillsNotes(skills, options),
+        ];
     }
 
-    return [...agentsMessages(result.agents), ...claudeMessages(result.claude)];
+    return [
+        ...agentsMessages(result.agents),
+        ...claudeMessages(result.claude),
+        ...skills.installed.map((name) => ({
+            level: 'success' as const,
+            text: `Added skill ${name} to .claude/skills`,
+        })),
+        ...skillsNotes(skills, options),
+    ];
 };

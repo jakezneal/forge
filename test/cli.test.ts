@@ -717,9 +717,52 @@ describe('forge add primer', () => {
         expect(readText(cwd, 'package.json')).toBe(manifest);
         expect(output).toContain('Created AGENTS.md');
         expect(output).toContain('Created CLAUDE.md');
+        expect(output).not.toContain('skill');
+        expect(existsSync(join(cwd, '.claude'))).toBe(false);
         expect(calls(fake)).toEqual([]);
         expect(claudeCalls).toEqual([]);
     });
+
+    posixOnly(
+        'after Hola on a React project, names the suggested skills and adds none (AC3, AC14)',
+        () => {
+            const cwd = createProject({
+                manifest: {
+                    name: 'demo-app',
+                    description: 'a React app',
+                    devDependencies: { react: '^19.0.0', typescript: '^5.9.0' },
+                },
+            });
+            const { status, output, claudeCalls } = runPrimer(cwd, [
+                'add',
+                'hola',
+                'primer',
+                '--yes',
+            ]);
+
+            expect(status).toBe(0);
+            expect(readText(cwd, 'AGENTS.md').split('\n')).toContain(
+                '- Scaffold new components with Hola, never by hand: `pnpm run make:component <path>/<Name> --skip-confirmation`.',
+            );
+            expect(output).toContain(
+                'Suggested skills for this project: component-tests-and-stories, make-component. Run forge add primer without --yes to add them to .claude/skills.',
+            );
+            expect(output.indexOf('Created AGENTS.md')).toBeLessThan(
+                output.indexOf('Suggested skills for this project'),
+            );
+            expect(existsSync(join(cwd, '.claude'))).toBe(false);
+            expect(claudeCalls).toEqual([]);
+
+            const rerun = runPrimer(cwd, ['add', 'primer', '--yes']);
+
+            expect(rerun.status).toBe(0);
+            expect(rerun.output).toContain('Primer is already set up');
+            expect(rerun.output).toContain(
+                'Suggested skills for this project: component-tests-and-stories, make-component.',
+            );
+            expect(existsSync(join(cwd, '.claude'))).toBe(false);
+        },
+    );
 
     posixOnly('stops without a description (AC5)', () => {
         const cwd = createProject({

@@ -7,18 +7,39 @@ const base = {
     destructive: false,
 } as const;
 
+const noSkills = { installed: [], suggested: [], blocked: false };
+
 const plan = (
     agents: PrimerPlan['agents'],
     claude: PrimerPlan['claude'] = { action: 'imports' },
     destructive = false,
-): PrimerPlan => ({ ...base, agents, claude, destructive });
+    skills: PrimerPlan['skills'] = {
+        install: [],
+        suggested: [],
+        blocked: false,
+    },
+): PrimerPlan => ({ ...base, agents, claude, skills, destructive });
 
 const result = (
     agents: AddPrimerResult['agents'],
     claude: AddPrimerResult['claude'],
     files: AddPrimerResult['files'] = { written: [], changed: [] },
     declined = false,
-): AddPrimerResult => ({ declined, agents, claude, files });
+    skills: AddPrimerResult['skills'] = noSkills,
+): AddPrimerResult => ({ declined, agents, claude, skills, files });
+
+const tree = (name: string) => ({ name, files: [] });
+
+const BLOCKED = {
+    level: 'info',
+    text: ".claude/skills isn't a folder Forge can use, so Forge didn't offer Primer's skills",
+} as const;
+
+const hint = (names: string) =>
+    ({
+        level: 'info',
+        text: `Suggested skills for this project: ${names}. Run forge add primer without --yes to add them to .claude/skills.`,
+    }) as const;
 
 const diff = ['@@ -1,2 +1,2 @@', ' # Rules', '-- Old', '+- New'];
 
@@ -72,6 +93,35 @@ describe('describePlan', () => {
         expect(
             describePlan(plan({ action: 'create', after: '' }, claude)),
         ).toEqual(['Create AGENTS.md', line]);
+    });
+
+    test('one line per skill, after CLAUDE.md and before the review (AC12)', () => {
+        expect(
+            describePlan(
+                plan(
+                    {
+                        action: 'replace',
+                        before: Buffer.from(''),
+                        after: '',
+                        diff,
+                        lost: [],
+                    },
+                    { action: 'imports' },
+                    false,
+                    {
+                        install: [tree('db-migration'), tree('make-component')],
+                        suggested: [],
+                        blocked: false,
+                    },
+                ),
+            ).slice(0, 5),
+        ).toEqual([
+            "Replace AGENTS.md with Primer's version (+1 \u22121 lines)",
+            'Keep CLAUDE.md (it already imports AGENTS.md)',
+            'Add skill db-migration to .claude/skills',
+            'Add skill make-component to .claude/skills',
+            '',
+        ]);
     });
 
     test('replace shows the diff and every line kept', () => {
@@ -312,6 +362,172 @@ describe('reportResult', () => {
             {
                 level: 'info',
                 text: "CLAUDE.md isn't a regular file, so Forge left it alone",
+            },
+        ]);
+    });
+
+    test('added skills, then the blocked line and the hint (AC12, AC13, AC14)', () => {
+        expect(
+            reportResult(
+                result(
+                    { action: 'created' },
+                    { action: 'created' },
+                    { written: ['AGENTS.md', 'CLAUDE.md'], changed: [] },
+                    false,
+                    {
+                        installed: ['db-migration', 'make-component'],
+                        suggested: ['component-tests-and-stories'],
+                        blocked: false,
+                    },
+                ),
+            ),
+        ).toEqual([
+            { level: 'success', text: 'Created AGENTS.md' },
+            { level: 'success', text: 'Created CLAUDE.md' },
+            {
+                level: 'success',
+                text: 'Added skill db-migration to .claude/skills',
+            },
+            {
+                level: 'success',
+                text: 'Added skill make-component to .claude/skills',
+            },
+            hint('component-tests-and-stories'),
+        ]);
+        expect(
+            reportResult(
+                result(
+                    { action: 'created' },
+                    { action: 'created' },
+                    undefined,
+                    false,
+                    { installed: [], suggested: [], blocked: true },
+                ),
+            ),
+        ).toEqual([
+            { level: 'success', text: 'Created AGENTS.md' },
+            { level: 'success', text: 'Created CLAUDE.md' },
+            BLOCKED,
+        ]);
+    });
+
+    test('Primer is already set up, then the hint or the blocked line (AC15)', () => {
+        expect(
+            reportResult(
+                result(
+                    { action: 'kept', reason: 'existing' },
+                    { action: 'imports' },
+                    undefined,
+                    false,
+                    {
+                        installed: [],
+                        suggested: [
+                            'component-tests-and-stories',
+                            'make-component',
+                        ],
+                        blocked: false,
+                    },
+                ),
+            ),
+        ).toEqual([
+            { level: 'info', text: 'Primer is already set up' },
+            hint('component-tests-and-stories, make-component'),
+        ]);
+        expect(
+            reportResult(
+                result(
+                    { action: 'kept', reason: 'existing' },
+                    { action: 'imports' },
+                    undefined,
+                    false,
+                    { installed: [], suggested: [], blocked: true },
+                ),
+            ),
+        ).toEqual([
+            { level: 'info', text: 'Primer is already set up' },
+            BLOCKED,
+        ]);
+    });
+
+    test('no hint after the skills chooser was asked (R1)', () => {
+        const suggested = { installed: [], suggested: ['make-component'] };
+
+        expect(
+            reportResult(
+                result(
+                    { action: 'created' },
+                    { action: 'created' },
+                    { written: ['AGENTS.md', 'CLAUDE.md'], changed: [] },
+                    false,
+                    {
+                        installed: ['component-tests-and-stories'],
+                        suggested: ['make-component'],
+                        blocked: false,
+                    },
+                ),
+                { skillsAsked: true },
+            ),
+        ).toEqual([
+            { level: 'success', text: 'Created AGENTS.md' },
+            { level: 'success', text: 'Created CLAUDE.md' },
+            {
+                level: 'success',
+                text: 'Added skill component-tests-and-stories to .claude/skills',
+            },
+        ]);
+        expect(
+            reportResult(
+                result(
+                    { action: 'kept', reason: 'chosen' },
+                    { action: 'imports' },
+                    undefined,
+                    false,
+                    { ...suggested, blocked: false },
+                ),
+                { skillsAsked: true },
+            ),
+        ).toEqual([{ level: 'info', text: 'Primer is already set up' }]);
+        expect(
+            reportResult(
+                result(
+                    { action: 'kept', reason: 'existing' },
+                    { action: 'imports' },
+                    undefined,
+                    false,
+                    { ...suggested, blocked: false },
+                ),
+                { skillsAsked: false },
+            ),
+        ).toEqual([
+            { level: 'info', text: 'Primer is already set up' },
+            hint('make-component'),
+        ]);
+    });
+
+    test('skills added beside a kept AGENTS.md are not "already set up"', () => {
+        expect(
+            reportResult(
+                result(
+                    { action: 'kept', reason: 'chosen' },
+                    { action: 'imports' },
+                    undefined,
+                    false,
+                    {
+                        installed: ['make-component'],
+                        suggested: [],
+                        blocked: false,
+                    },
+                ),
+            ),
+        ).toEqual([
+            {
+                level: 'info',
+                text: 'AGENTS.md already exists, so Forge left it alone',
+            },
+            { level: 'info', text: 'CLAUDE.md already imports AGENTS.md' },
+            {
+                level: 'success',
+                text: 'Added skill make-component to .claude/skills',
             },
         ]);
     });

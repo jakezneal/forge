@@ -1,19 +1,25 @@
 import { log, note, spinner } from '@clack/prompts';
-import { confirm, PROMPT_CANCELLED, select, text } from '@jakezneal/cli-kit';
+import {
+    confirm,
+    multiselect,
+    PROMPT_CANCELLED,
+    select,
+    text,
+} from '@jakezneal/cli-kit';
 import {
     AgentError,
     findClaude,
     runClaude,
     type ClaudeRunner,
 } from '../../agent/claude';
-import { describeContext, fieldFor, type Field } from './fields';
+import { describeContext, FIELDS, type Field } from './fields';
 import { gatherContext } from './gather';
 import { mergeAgents, type MergeInput } from './merge';
-import type { AgentsChoice, MergeOutcome } from './plan';
+import type { AgentsChoice, MergeOutcome, PrimerSkillOffer } from './plan';
 import {
     itemProblem,
     listProblem,
-    MAX_ITEMS,
+    maxItemsOf,
     normaliseList,
     normaliseText,
     textProblem,
@@ -36,6 +42,7 @@ export interface PrimerPrompts {
     chooseAgents: () => Promise<AgentsChoice>;
     answer: (defaults: PrimerDefaults) => Promise<PrimerSettings>;
     merge: (input: MergeInput) => Promise<MergeOutcome>;
+    chooseSkills: (offer: PrimerSkillOffer) => Promise<string[]>;
 }
 
 interface ChoiceOption {
@@ -92,12 +99,18 @@ const withSpinner = async <T>(
     }
 };
 
+/** One text answer, normalised. An optional field may be left empty (`''`). */
 const askText = async (field: Field, initialValue: string): Promise<string> =>
     normaliseText(
         (await text({
             message: field.question ?? field.label,
             initialValue,
-            validate: textProblem,
+            validate: field.optional
+                ? (value) =>
+                      normaliseText(value ?? '') === ''
+                          ? undefined
+                          : textProblem(value)
+                : textProblem,
             withoutTerminal: WITHOUT_TERMINAL,
         })) ?? '',
     );
@@ -141,7 +154,7 @@ const askItems = async (
 
     const problem = itemProblem(field);
 
-    while (items.length < MAX_ITEMS) {
+    while (items.length < maxItemsOf(field)) {
         const added = normaliseText(
             (await text({
                 message: `Add ${field.singular ?? 'an item'} (leave empty to finish)`,
@@ -163,49 +176,48 @@ const askItems = async (
     return items;
 };
 
-/** Primer's questions, starting from `start`. */
+/**
+ * Primer's questions, starting from `start`, in `FIELDS` order. Texts are
+ * one answer (an optional one left empty is left out), a list with a
+ * question is one comma-separated answer, other lists use the keep-or-add
+ * loop, and detected fields are carried over without asking.
+ */
 const askQuestions = async (start: PrimerDefaults): Promise<PrimerSettings> => {
-    const name = await askText(fieldFor('name'), start.name);
-    const description = await askText(
-        fieldFor('description'),
-        start.description ?? '',
-    );
-    const techStack = await askCommaList(
-        fieldFor('techStack'),
-        start.techStack,
-    );
-    const projectEssentials = await askItems(
-        fieldFor('projectEssentials'),
-        start.projectEssentials,
-    );
-    const extraStopRules = await askItems(
-        fieldFor('extraStopRules'),
-        start.extraStopRules,
-    );
-    const baselineCommands = await askItems(
-        fieldFor('baselineCommands'),
-        start.baselineCommands,
-    );
-    const dodCommands = await askItems(
-        fieldFor('dodCommands'),
-        start.dodCommands,
-    );
+    const settings: Record<string, string | string[]> = {};
 
-    return {
-        name,
-        description,
-        techStack,
-        projectEssentials,
-        extraStopRules,
-        baselineCommands,
-        dodCommands,
-    };
+    for (const field of FIELDS) {
+        const initial = start[field.key];
+
+        if (field.source === 'detected') {
+            if (initial !== undefined) {
+                settings[field.key] = initial;
+            }
+        } else if (field.kind === 'text') {
+            const value = await askText(
+                field,
+                typeof initial === 'string' ? initial : '',
+            );
+
+            if (value !== '') {
+                settings[field.key] = value;
+            }
+        } else {
+            const items = Array.isArray(initial) ? initial : [];
+
+            settings[field.key] =
+                field.question === undefined
+                    ? await askItems(field, items)
+                    : await askCommaList(field, items);
+        }
+    }
+
+    return settings as unknown as PrimerSettings;
 };
 
 /**
  * The interactive callbacks for `addPrimer`: what to do with an existing
  * `AGENTS.md`, the context (from Claude Code, with consent, or from Primer's
- * questions) and the merge. This is the only Primer module that prompts or
+ * questions), the skills to add and the merge. This is the only Primer module that prompts or
  * starts Claude Code. Throws `PROMPT_CANCELLED` or `PROMPT_NEEDS_TERMINAL`
  * before any change.
  */
@@ -364,5 +376,21 @@ export const primerPrompts = ({
         return { action: instead };
     };
 
-    return { chooseAgents, answer, merge };
+    const chooseSkills = ({
+        offered,
+        suggested,
+    }: PrimerSkillOffer): Promise<string[]> =>
+        multiselect({
+            message: 'Skills to add to .claude/skills (for Primer)',
+            options: offered.map((name) => ({
+                value: name,
+                label: name,
+                ...(suggested.includes(name) ? { hint: 'suggested' } : {}),
+            })),
+            initialValues: offered.filter((name) => suggested.includes(name)),
+            required: false,
+            withoutTerminal: WITHOUT_TERMINAL,
+        });
+
+    return { chooseAgents, answer, merge, chooseSkills };
 };

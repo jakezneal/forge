@@ -8,7 +8,6 @@ import {
     writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { prime } from '@jakezneal/primer';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ForgeError } from '../src/errors';
 import {
@@ -16,8 +15,8 @@ import {
     type AddPrimerOptions,
     type PrimerPlan,
 } from '../src/tools/primer';
-import { renderPrimer } from '../src/tools/primer/render';
 import type { PrimerSettings } from '../src/tools/primer/settings';
+import { demoSettings, primedAgents } from './helpers/primer';
 import {
     ageFile,
     cleanupProjects,
@@ -45,43 +44,39 @@ const demo = {
     devDependencies: { typescript: '^5.9.0', vitest: '^4.0.0' },
 };
 
-const settings: PrimerSettings = {
-    name: 'demo-lib',
-    description: 'a tiny maths library',
-    techStack: ['TypeScript', 'Vitest'],
-    projectEssentials: [],
-    extraStopRules: [],
-    baselineCommands: ['pnpm run test'],
-    dodCommands: ['pnpm run build'],
-};
+const settings: PrimerSettings = demoSettings;
+
+const noSkills = { installed: [], suggested: [], blocked: false };
 
 const existingAgents = '# Project notes\n\n- Use tabs.\n';
 
-const primerAgents = async (context = settings): Promise<string> =>
-    (await renderPrimer(context)).agentsMd;
-
 const fresh = (files: Record<string, string> = {}) =>
     createProject({ manifest: demo, files });
+
+/** What prime() writes as AGENTS.md in a copy of a fresh demo project. */
+const primerAgents = async (context = settings): Promise<string> =>
+    primedAgents(fresh(), context);
 
 describe('a fresh project with --yes (AC4, AC20)', () => {
     test("writes Primer's AGENTS.md and CLAUDE.md", async () => {
         const cwd = fresh();
         const manifest = readFileSync(join(cwd, 'package.json'));
+        const primed = await primedAgents(cwd, settings);
 
         await expect(addPrimer({ cwd })).resolves.toEqual({
             declined: false,
             agents: { action: 'created' },
             claude: { action: 'created' },
+            skills: noSkills,
             files: { written: ['AGENTS.md', 'CLAUDE.md'], changed: [] },
         });
 
-        const empty = tempDir();
-
-        await prime({ cwd: empty, context: { ...settings, skills: [] } });
-
-        expect(readText(cwd, 'AGENTS.md')).toBe(readText(empty, 'AGENTS.md'));
+        expect(readText(cwd, 'AGENTS.md')).toBe(primed);
         expect(readText(cwd, 'AGENTS.md').split('\n')[2]).toMatch(
             /^demo-lib is a tiny maths library: TypeScript, Vitest\./,
+        );
+        expect(readText(cwd, 'AGENTS.md').split('\n')).toContain(
+            '- Add, remove or upgrade a dependency in any `package.json`.',
         );
         expect(readText(cwd, 'CLAUDE.md')).toBe('@AGENTS.md\n');
         expect(readFileSync(join(cwd, 'package.json'))).toEqual(manifest);
@@ -109,6 +104,7 @@ describe('a fresh project with --yes (AC4, AC20)', () => {
             declined: false,
             agents: { action: 'kept', reason: 'existing' },
             claude: { action: 'imports' },
+            skills: noSkills,
             files: { written: [], changed: [] },
         });
         expect(snapshot(cwd)).toEqual(before);
@@ -208,6 +204,7 @@ describe('an existing AGENTS.md with --yes (AC7)', () => {
             declined: false,
             agents: { action: 'kept', reason: 'existing' },
             claude: { action: 'created' },
+            skills: noSkills,
             files: { written: ['CLAUDE.md'], changed: [] },
         });
         expect(readText(cwd, 'AGENTS.md')).toBe(existingAgents);
@@ -226,6 +223,7 @@ describe('CLAUDE.md (AC8)', () => {
 
         await expect(addPrimer({ cwd })).resolves.toMatchObject({
             claude: { action: 'imports' },
+            skills: noSkills,
             files: { written: ['AGENTS.md'], changed: [] },
         });
         expect(mtimeOf(cwd, 'CLAUDE.md')).toBe(time);
@@ -242,6 +240,7 @@ describe('CLAUDE.md (AC8)', () => {
 
             await expect(addPrimer({ cwd })).resolves.toMatchObject({
                 claude: { action: 'prepended' },
+                skills: noSkills,
                 files: { written: ['AGENTS.md'], changed: ['CLAUDE.md'] },
             });
             expect(readText(cwd, 'CLAUDE.md')).toBe(
@@ -273,6 +272,7 @@ describe('CLAUDE.md (AC8)', () => {
         await expect(addPrimer({ cwd })).resolves.toMatchObject({
             agents: { action: 'created' },
             claude: { action: 'left', reason: 'not-regular' },
+            skills: noSkills,
             files: { written: ['AGENTS.md'], changed: [] },
         });
         expect(readlinkSync(join(cwd, 'CLAUDE.md'))).toBe('AGENTS.md');
@@ -294,6 +294,7 @@ describe('CLAUDE.md (AC8)', () => {
                 declined: false,
                 agents: { action: 'left', reason: 'not-regular' },
                 claude: { action: 'left', reason: 'agents-not-regular' },
+                skills: noSkills,
                 files: { written: [], changed: [] },
             });
             expect(snapshot(cwd)).toEqual(before);
@@ -367,6 +368,7 @@ describe('replace and merge (AC15, AC16)', () => {
                 declined: false,
                 agents: { action: 'replaced', lost: ['# Notes'] },
                 claude: { action: 'created' },
+                skills: noSkills,
                 files: { written: ['CLAUDE.md'], changed: ['AGENTS.md'] },
             });
             expect(readText(cwd, 'AGENTS.md')).toBe(
@@ -405,6 +407,7 @@ describe('replace and merge (AC15, AC16)', () => {
                 lost: ['# Project notes'],
             },
             claude: { action: 'imports' },
+            skills: noSkills,
             files: { written: [], changed: ['AGENTS.md'] },
         });
         expect(confirm.mock.calls[0]?.[0].destructive).toBe(true);
@@ -431,6 +434,7 @@ describe('replace and merge (AC15, AC16)', () => {
             declined: false,
             agents: { action: 'unchanged' },
             claude: { action: 'imports' },
+            skills: noSkills,
             files: { written: [], changed: [] },
         });
         expect(confirm).not.toHaveBeenCalled();
@@ -583,6 +587,7 @@ describe('protecting existing content (AC17)', () => {
             declined: false,
             agents: { action: 'kept', reason: 'existing' },
             claude: { action: 'prepended' },
+            skills: noSkills,
             files: { written: [], changed: ['CLAUDE.md'] },
         });
         expect(readText(cwd, 'CLAUDE.md')).toBe('@AGENTS.md\n\n# Mine\n');
@@ -644,5 +649,411 @@ describe('the library (AC19)', () => {
         expect(readText(cwd, 'package.json')).toBe(
             serialiseManifest(demo, { crlf: true, indent: 2 }),
         );
+    });
+});
+
+describe('the Hola line matches the project end to end (AC3)', () => {
+    test('pnpm with a make:component script, under --yes', async () => {
+        const cwd = createProject({
+            manifest: {
+                ...demo,
+                packageManager: 'pnpm@12.26.0',
+                scripts: {
+                    ...demo.scripts,
+                    'make:component': 'hola make:component',
+                },
+                devDependencies: {
+                    ...demo.devDependencies,
+                    '@jakezneal/hola': '^1.11.0',
+                    vue: '^3.5.0',
+                    typescript: '^5.9.0',
+                },
+            },
+        });
+        const primed = await primedAgents(cwd, {
+            ...settings,
+            techStack: ['Vue', 'TypeScript', 'Vitest'],
+            ruleSets: ['typescript', 'components', 'hola'],
+        });
+
+        await addPrimer({ cwd });
+
+        expect(readText(cwd, 'AGENTS.md')).toBe(primed);
+        expect(readText(cwd, 'AGENTS.md').split('\n')).toContain(
+            '- Scaffold new components with Hola, never by hand: `pnpm run make:component <path>/<Name> --skip-confirmation`.',
+        );
+    });
+
+    test.each<[string, Parameters<typeof createProject>[0], string]>([
+        [
+            'npm with a make:component script',
+            {
+                manifest: {
+                    ...demo,
+                    scripts: { 'make:component': 'hola make:component' },
+                },
+                lockfile: false,
+            },
+            'npm run make:component --',
+        ],
+        [
+            'no package.json, with yarn.lock',
+            { manifest: false, lockfile: 'yarn.lock' },
+            'yarn hola make:component',
+        ],
+        [
+            'an empty go.mod',
+            { manifest: false, lockfile: false, files: { 'go.mod': '' } },
+            'npx @jakezneal/hola make:component',
+        ],
+    ])('%s, with answer', async (_name, fixture, command) => {
+        const cwd = createProject(fixture);
+        const context: PrimerSettings = { ...settings, ruleSets: ['hola'] };
+        const primed = await primedAgents(cwd, context);
+
+        await addPrimer({ cwd, answer: () => context });
+
+        const agents = readText(cwd, 'AGENTS.md');
+
+        expect(agents).toBe(primed);
+        expect(agents).toContain(`\`${command} <path>/<Name>`);
+    });
+
+    test('the dependency rule follows the dependency files', async () => {
+        const context: PrimerSettings = { ...settings, ruleSets: ['hola'] };
+        const yarn = createProject({ manifest: false, lockfile: 'yarn.lock' });
+        const go = createProject({
+            manifest: false,
+            lockfile: false,
+            files: { 'go.mod': '' },
+        });
+
+        await addPrimer({ cwd: yarn, answer: () => context });
+        await addPrimer({ cwd: go, answer: () => context });
+
+        expect(readText(yarn, 'AGENTS.md').split('\n')).toContain(
+            '- Add, remove or upgrade a dependency.',
+        );
+        expect(readText(go, 'AGENTS.md').split('\n')).toContain(
+            '- Add, remove or upgrade a dependency in `go.mod`.',
+        );
+    });
+});
+
+describe('skills (AC11 to AC16)', () => {
+    const vueHola = {
+        ...demo,
+        devDependencies: {
+            ...demo.devDependencies,
+            '@jakezneal/hola': '^1.11.0',
+            vue: '^3.5.0',
+        },
+    };
+    const SUGGESTED = ['component-tests-and-stories', 'make-component'];
+
+    /** The skill's files as prime() installs them in an empty folder. */
+    const primedSkill = async (name: string) => {
+        const { primeInCopy, treeOf } = await import('./helpers/primer');
+        const copy = await primeInCopy(tempDir(), {
+            ...settings,
+            skills: [name],
+        });
+
+        return treeOf(join(copy, '.claude', 'skills', name));
+    };
+
+    test('--yes installs no skill and names the suggested ones (AC14)', async () => {
+        const cwd = createProject({ manifest: vueHola });
+
+        await expect(addPrimer({ cwd })).resolves.toMatchObject({
+            skills: { installed: [], suggested: SUGGESTED, blocked: false },
+        });
+        expect(listFiles(cwd)).not.toContain('.claude');
+    });
+
+    describe('a .claude folder Forge cannot search (R2)', () => {
+        const posixNotRoot = test.skipIf(
+            process.platform === 'win32' || process.getuid?.() === 0,
+        );
+
+        posixNotRoot.each([['.claude'], ['.claude/skills']])(
+            '%s: no skill is offered and the run carries on',
+            async (folder) => {
+                const cwd = createProject({ manifest: vueHola });
+                const locked = join(cwd, ...folder.split('/'));
+                const chooseSkills = vi.fn(() => []);
+
+                mkdirSync(join(cwd, '.claude', 'skills'), { recursive: true });
+                chmodSync(locked, 0o000);
+
+                try {
+                    await expect(
+                        addPrimer({ cwd, chooseSkills }),
+                    ).resolves.toEqual({
+                        declined: false,
+                        agents: { action: 'created' },
+                        claude: { action: 'created' },
+                        skills: { installed: [], suggested: [], blocked: true },
+                        files: {
+                            written: ['AGENTS.md', 'CLAUDE.md'],
+                            changed: [],
+                        },
+                    });
+                } finally {
+                    chmodSync(locked, 0o755);
+                }
+
+                expect(chooseSkills).not.toHaveBeenCalled();
+                expect(readText(cwd, 'CLAUDE.md')).toBe('@AGENTS.md\n');
+                expect(listFiles(join(cwd, '.claude', 'skills'))).toEqual([]);
+            },
+        );
+    });
+
+    test('writes the chosen skills after AGENTS.md and CLAUDE.md, in name order (AC12)', async () => {
+        const { treeOf } = await import('./helpers/primer');
+        const cwd = createProject({ manifest: vueHola });
+        const confirm = vi.fn((_plan: PrimerPlan) => true);
+
+        await expect(
+            addPrimer({
+                cwd,
+                answer: () => ({
+                    ...settings,
+                    ruleSets: ['typescript', 'components', 'hola'],
+                }),
+                chooseSkills: () => ['make-component', 'db-migration'],
+                confirm,
+            }),
+        ).resolves.toEqual({
+            declined: false,
+            agents: { action: 'created' },
+            claude: { action: 'created' },
+            skills: {
+                installed: ['db-migration', 'make-component'],
+                suggested: ['component-tests-and-stories'],
+                blocked: false,
+            },
+            files: { written: ['AGENTS.md', 'CLAUDE.md'], changed: [] },
+        });
+        expect(
+            confirm.mock.calls[0]?.[0].skills.install.map((tree) => tree.name),
+        ).toEqual(['db-migration', 'make-component']);
+        expect(listFiles(join(cwd, '.claude'))).toEqual(['skills']);
+        expect(listFiles(join(cwd, '.claude', 'skills'))).toEqual([
+            'db-migration',
+            'make-component',
+        ]);
+
+        for (const name of ['db-migration', 'make-component']) {
+            expect(treeOf(join(cwd, '.claude', 'skills', name))).toEqual(
+                await primedSkill(name),
+            );
+        }
+    });
+
+    test('skills alone, with AGENTS.md kept and CLAUDE.md importing it', async () => {
+        const cwd = createProject({
+            manifest: vueHola,
+            files: { 'AGENTS.md': existingAgents, 'CLAUDE.md': '@AGENTS.md\n' },
+        });
+        const confirm = vi.fn(() => true);
+
+        mkdirSync(join(cwd, '.claude'));
+        writeFileSync(join(cwd, '.claude', 'settings.json'), '{}\n');
+
+        await expect(
+            addPrimer({
+                cwd,
+                chooseAgents: () => 'keep',
+                chooseSkills: ({ suggested }) => suggested,
+                confirm,
+            }),
+        ).resolves.toEqual({
+            declined: false,
+            agents: { action: 'kept', reason: 'chosen' },
+            claude: { action: 'imports' },
+            skills: { installed: SUGGESTED, suggested: [], blocked: false },
+            files: { written: [], changed: [] },
+        });
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(readText(cwd, 'AGENTS.md')).toBe(existingAgents);
+        expect(listFiles(join(cwd, '.claude'))).toEqual([
+            'settings.json',
+            'skills',
+        ]);
+        expect(readText(join(cwd, '.claude'), 'settings.json')).toBe('{}\n');
+    });
+
+    test('an existing skill folder is never offered, read or changed (AC13)', async () => {
+        const cwd = createProject({ manifest: vueHola });
+        const mine = join(cwd, '.claude', 'skills', 'make-component');
+
+        mkdirSync(mine, { recursive: true });
+        writeFileSync(join(mine, 'SKILL.md'), '# Mine\n');
+        ageFile(mine, 'SKILL.md');
+
+        const time = mtimeOf(mine, 'SKILL.md');
+        const chooseSkills = vi.fn(() => ['component-tests-and-stories']);
+
+        await addPrimer({ cwd, answer: () => settings, chooseSkills });
+
+        expect(chooseSkills).toHaveBeenCalledWith({
+            offered: ['component-tests-and-stories', 'db-migration'],
+            suggested: [],
+        });
+        expect(readText(mine, 'SKILL.md')).toBe('# Mine\n');
+        expect(mtimeOf(mine, 'SKILL.md')).toBe(time);
+    });
+
+    posixOnly(
+        '.claude as a symlink: nothing offered or written (AC13)',
+        async () => {
+            const cwd = createProject({ manifest: vueHola });
+            const chooseSkills = vi.fn(() => []);
+
+            mkdirSync(join(cwd, 'real'));
+            symlinkSync('real', join(cwd, '.claude'));
+
+            await expect(
+                addPrimer({ cwd, answer: () => settings, chooseSkills }),
+            ).resolves.toMatchObject({
+                skills: { installed: [], suggested: [], blocked: true },
+            });
+            expect(chooseSkills).not.toHaveBeenCalled();
+            expect(readlinkSync(join(cwd, '.claude'))).toBe('real');
+            expect(listFiles(join(cwd, 'real'))).toEqual([]);
+        },
+    );
+
+    test('a skill folder created between planning and writing stops the run (AC13)', async () => {
+        const cwd = createProject({ manifest: vueHola });
+        const mine = join(cwd, '.claude', 'skills', 'make-component');
+
+        await expect(
+            addPrimer({
+                cwd,
+                answer: () => settings,
+                chooseSkills: () => ['make-component'],
+                confirm: () => {
+                    mkdirSync(mine, { recursive: true });
+                    writeFileSync(join(mine, 'SKILL.md'), '# Mine\n');
+
+                    return true;
+                },
+            }),
+        ).rejects.toThrow(
+            new ForgeError(
+                ".claude/skills/make-component already exists, so Forge didn't write it. Forge stopped after it created AGENTS.md, created CLAUDE.md. Re-run Forge to finish.",
+            ),
+        );
+        expect(readText(mine, 'SKILL.md')).toBe('# Mine\n');
+        expect(listFiles(join(cwd, '.claude', 'skills'))).toEqual([
+            'make-component',
+        ]);
+    });
+
+    test('a skill that was not offered throws before any change (AC14)', async () => {
+        const cwd = createProject({ manifest: vueHola });
+        const before = snapshot(cwd);
+
+        await expect(
+            addPrimer({
+                cwd,
+                answer: () => settings,
+                chooseSkills: () => ['tdd'],
+                confirm: () => true,
+            }),
+        ).rejects.toThrow(
+            new ForgeError(
+                'Forge can\'t add the skill "tdd": it wasn\'t one of the skills offered.',
+            ),
+        );
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    test('declining writes no skill', async () => {
+        const cwd = createProject({ manifest: vueHola });
+        const before = snapshot(cwd);
+
+        await expect(
+            addPrimer({
+                cwd,
+                answer: () => settings,
+                chooseSkills: () => ['make-component'],
+                confirm: () => false,
+            }),
+        ).resolves.toMatchObject({
+            declined: true,
+            skills: { installed: [] },
+        });
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    test('a rerun with --yes changes nothing (AC15)', async () => {
+        const cwd = createProject({ manifest: vueHola });
+
+        await addPrimer({
+            cwd,
+            answer: () => settings,
+            chooseSkills: () => ['make-component'],
+        });
+
+        const before = snapshot(cwd);
+        const skill = snapshot(
+            join(cwd, '.claude', 'skills', 'make-component'),
+        );
+
+        await expect(addPrimer({ cwd })).resolves.toEqual({
+            declined: false,
+            agents: { action: 'kept', reason: 'existing' },
+            claude: { action: 'imports' },
+            skills: {
+                installed: [],
+                suggested: ['component-tests-and-stories'],
+                blocked: false,
+            },
+            files: { written: [], changed: [] },
+        });
+        expect(snapshot(cwd)).toEqual(before);
+        expect(
+            snapshot(join(cwd, '.claude', 'skills', 'make-component')),
+        ).toEqual(skill);
+    });
+
+    test('keeping AGENTS.md and ticking no skills writes nothing and asks no confirm (AC15)', async () => {
+        const cwd = createProject({
+            manifest: vueHola,
+            files: { 'AGENTS.md': existingAgents, 'CLAUDE.md': '@AGENTS.md\n' },
+        });
+        const before = snapshot(cwd);
+        const confirm = vi.fn(() => true);
+        const chooseSkills = vi.fn(() => []);
+
+        await addPrimer({
+            cwd,
+            chooseAgents: () => 'keep',
+            chooseSkills,
+            confirm,
+        });
+
+        expect(chooseSkills).toHaveBeenCalledTimes(1);
+        expect(confirm).not.toHaveBeenCalled();
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    test('prints nothing with every callback injected (AC16)', async () => {
+        const stdout = vi.spyOn(process.stdout, 'write');
+        const stderr = vi.spyOn(process.stderr, 'write');
+
+        await addPrimer({
+            cwd: createProject({ manifest: vueHola }),
+            answer: () => settings,
+            chooseSkills: ({ suggested }) => suggested,
+            confirm: () => true,
+        });
+
+        expect(stdout).not.toHaveBeenCalled();
+        expect(stderr).not.toHaveBeenCalled();
     });
 });

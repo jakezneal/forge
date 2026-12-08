@@ -1,5 +1,5 @@
 import { log, note, spinner } from '@clack/prompts';
-import { confirm, select, text } from '@jakezneal/cli-kit';
+import { confirm, multiselect, select, text } from '@jakezneal/cli-kit';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AgentError, type ClaudeRunner } from '../src/agent/claude';
 import { primerPrompts } from '../src/tools/primer/ask';
@@ -13,6 +13,7 @@ vi.mock('@jakezneal/cli-kit', () => ({
     select: vi.fn(),
     confirm: vi.fn(),
     text: vi.fn(),
+    multiselect: vi.fn(),
 }));
 
 vi.mock('@clack/prompts', () => ({
@@ -46,20 +47,49 @@ const defaults: PrimerDefaults = {
     name: 'demo-lib',
     description: 'a tiny maths library',
     techStack: ['TypeScript', 'Vitest'],
+    layout: [],
+    commands: [],
     projectEssentials: [],
     extraStopRules: [],
+    commits: [],
     baselineCommands: ['pnpm run test'],
     dodCommands: ['pnpm run build'],
+    extraDoneChecks: [],
+    ruleSets: ['typescript'],
+    toolingConfig: ['tsconfig.json'],
+};
+
+/** What Claude Code answers: every agent field. */
+const agentAnswer = {
+    description: 'a maths library for Vue apps',
+    techStack: ['TypeScript', 'Vue'],
+    purpose: 'Maths helpers for Vue apps.',
+    layout: ['`src/`: the helpers'],
+    commands: [],
+    writingStyle: '',
+    projectEssentials: ['Export helpers from src/index.ts.'],
+    extraStopRules: ['Change the public API.'],
+    commits: [],
+    baselineCommands: ['pnpm run typecheck', 'pnpm run test'],
+    dodCommands: ['pnpm run build'],
+    extraDoneChecks: [],
 };
 
 const context: PrimerSettings = {
     name: 'demo-lib',
     description: 'a maths library for Vue apps',
     techStack: ['TypeScript', 'Vue'],
+    purpose: 'Maths helpers for Vue apps.',
+    layout: ['`src/`: the helpers'],
+    commands: [],
     projectEssentials: ['Export helpers from src/index.ts.'],
     extraStopRules: ['Change the public API.'],
+    commits: [],
     baselineCommands: ['pnpm run typecheck', 'pnpm run test'],
     dodCommands: ['pnpm run build'],
+    extraDoneChecks: [],
+    ruleSets: ['typescript'],
+    toolingConfig: ['tsconfig.json'],
 };
 
 const CLAUDE = '/usr/local/bin/claude';
@@ -112,22 +142,29 @@ const keepEverything = [
     'demo-lib',
     'a tiny maths library',
     'TypeScript, Vitest',
-    undefined,
-    undefined,
-    undefined,
-    undefined,
+    ...Array.from({ length: 10 }, () => undefined),
 ];
+
+const PURPOSE = 'What is the codebase for? (leave empty to skip)';
+const WRITING_STYLE =
+    'Writing style for docs, comments and commits (for example "British English"; leave empty to skip)';
 
 const QUESTIONS = [
     'Project name',
     'What is it? (for example "a Vue component library")',
     'Tech stack (comma-separated)',
+    PURPOSE,
+    'Add a layout entry (leave empty to finish)',
+    'Add a command (leave empty to finish)',
+    WRITING_STYLE,
     'Add a project essential (leave empty to finish)',
     'Add a stop rule (leave empty to finish)',
+    'Add a commit rule (leave empty to finish)',
     'Keep these?',
     'Add a baseline command (leave empty to finish)',
     'Keep these?',
     'Add a Definition of Done command (leave empty to finish)',
+    'Add a Definition of Done check (leave empty to finish)',
 ];
 
 describe('chooseAgents (AC11)', () => {
@@ -237,14 +274,7 @@ describe('answer (AC12)', () => {
 
     test('use: shows the context and returns it', async () => {
         const order = answers({ confirms: [true], selects: ['use'] });
-        const run = vi.fn<ClaudeRunner>().mockResolvedValue({
-            description: context.description,
-            techStack: context.techStack,
-            projectEssentials: context.projectEssentials,
-            extraStopRules: context.extraStopRules,
-            baselineCommands: context.baselineCommands,
-            dodCommands: context.dodCommands,
-        });
+        const run = vi.fn<ClaudeRunner>().mockResolvedValue(agentAnswer);
         const { answer } = prompts({ run });
 
         await expect(answer(defaults)).resolves.toEqual(context);
@@ -260,10 +290,18 @@ describe('answer (AC12)', () => {
                 'Name: demo-lib',
                 'What it is: a maths library for Vue apps',
                 'Tech stack: TypeScript, Vue',
+                'Purpose: Maths helpers for Vue apps.',
+                'Layout: `src/`: the helpers',
+                'Commands: none',
+                'Writing style: none',
                 'Project essentials: Export helpers from src/index.ts.',
                 'Extra stop rules: Change the public API.',
+                'Commit rules: none',
                 'Baseline commands: pnpm run typecheck, pnpm run test',
                 'Definition of Done commands: pnpm run build',
+                'Extra Definition of Done checks: none',
+                'Rule sets: typescript',
+                'Tooling config: tsconfig.json',
             ].join('\n'),
             'Context from Claude Code',
         );
@@ -285,7 +323,7 @@ describe('answer (AC12)', () => {
 
     test("edit: the questions start from the agent's values", async () => {
         answers({
-            confirms: [true, true, true, true, false],
+            confirms: [true, true, true, true, true, false],
             selects: ['edit'],
         });
 
@@ -294,14 +332,7 @@ describe('answer (AC12)', () => {
             async ({ initialValue }) => initialValue,
         );
 
-        const run = vi.fn<ClaudeRunner>().mockResolvedValue({
-            description: context.description,
-            techStack: context.techStack,
-            projectEssentials: context.projectEssentials,
-            extraStopRules: context.extraStopRules,
-            baselineCommands: context.baselineCommands,
-            dodCommands: context.dodCommands,
-        });
+        const run = vi.fn<ClaudeRunner>().mockResolvedValue(agentAnswer);
         const { answer } = prompts({ run });
 
         await expect(answer(defaults)).resolves.toEqual({
@@ -326,6 +357,19 @@ describe('answer (AC12)', () => {
             validate: expect.any(Function),
             withoutTerminal,
         });
+        expect(text).toHaveBeenNthCalledWith(4, {
+            message: PURPOSE,
+            initialValue: 'Maths helpers for Vue apps.',
+            validate: expect.any(Function),
+            withoutTerminal,
+        });
+        expect(text).toHaveBeenCalledWith({
+            message: WRITING_STYLE,
+            initialValue: '',
+            validate: expect.any(Function),
+            withoutTerminal,
+        });
+        expect(note).toHaveBeenCalledWith('- `src/`: the helpers', 'Layout');
         expect(note).toHaveBeenCalledWith(
             '- Export helpers from src/index.ts.',
             'Project essentials',
@@ -446,11 +490,29 @@ describe('the questions (AC12, AC14)', () => {
         expect(stack?.('TypeScript, Vue')).toBeUndefined();
     });
 
+    test('optional texts accept an empty answer (AC9)', async () => {
+        const all = await validators();
+        const purpose = all[3];
+        const writingStyle = all[6];
+
+        expect(purpose?.(undefined)).toBeUndefined();
+        expect(purpose?.(' ')).toBeUndefined();
+        expect(writingStyle?.('')).toBeUndefined();
+        expect(writingStyle?.('x'.repeat(201))).toBe(
+            'Keep it to 200 characters or fewer',
+        );
+        expect(purpose?.('a \u202Epurpose')).toBe(
+            'Use plain text, without control characters',
+        );
+    });
+
     test('list items may be blank (to finish) but not have backticks in commands', async () => {
         const all = await validators();
-        const essential = all[3];
-        const baseline = all[5];
+        const layout = all[4];
+        const essential = all[7];
+        const baseline = all[10];
 
+        expect(layout?.('`src/`: the code')).toBeUndefined();
         expect(essential?.(undefined)).toBeUndefined();
         expect(essential?.('Use `as const`.')).toBeUndefined();
         expect(baseline?.('`pnpm test`')).toBe('Leave out backticks');
@@ -466,11 +528,20 @@ describe('the questions (AC12, AC14)', () => {
                 ' demo  lib ',
                 'a tiny\tlibrary',
                 'TypeScript, , Vue ',
+                '  Maths  helpers. ',
+                '`src/`: the code',
+                undefined,
+                undefined,
+                '  British English ',
                 '  Keep the API small. ',
                 undefined,
                 undefined,
+                'Use Conventional Commits.',
+                undefined,
                 'pnpm run lint',
                 undefined,
+                undefined,
+                'The README is up to date.',
                 undefined,
             ],
         });
@@ -481,10 +552,18 @@ describe('the questions (AC12, AC14)', () => {
             name: 'demo lib',
             description: 'a tiny library',
             techStack: ['TypeScript', 'Vue'],
+            purpose: 'Maths helpers.',
+            layout: ['`src/`: the code'],
+            commands: [],
+            writingStyle: 'British English',
             projectEssentials: ['Keep the API small.'],
             extraStopRules: [],
+            commits: ['Use Conventional Commits.'],
             baselineCommands: ['pnpm run lint'],
             dodCommands: ['pnpm run build'],
+            extraDoneChecks: ['The README is up to date.'],
+            ruleSets: ['typescript'],
+            toolingConfig: ['tsconfig.json'],
         });
     });
 
@@ -496,10 +575,12 @@ describe('the questions (AC12, AC14)', () => {
                 'demo-lib',
                 'a library',
                 'TypeScript',
+                undefined,
+                undefined,
+                undefined,
+                undefined,
                 ...fifteen,
-                undefined,
-                undefined,
-                undefined,
+                ...Array.from({ length: 5 }, () => undefined),
             ],
         });
 
@@ -525,23 +606,101 @@ describe('the questions (AC12, AC14)', () => {
             texts: [...keepEverything],
         });
 
+        vi.mocked(multiselect).mockResolvedValue([]);
+
         const run = vi.fn<ClaudeRunner>().mockResolvedValue({
-            description: context.description,
-            techStack: context.techStack,
+            ...agentAnswer,
+            layout: [],
             projectEssentials: [],
             extraStopRules: [],
             baselineCommands: ['pnpm run test'],
-            dodCommands: ['pnpm run build'],
         });
-        const { answer } = prompts({ run });
+        const { answer, chooseSkills } = prompts({ run });
 
         await answer(defaults);
+        await chooseSkills({ offered: ['make-component'], suggested: [] });
 
-        for (const mock of [select, confirm, text]) {
+        for (const mock of [select, confirm, text, multiselect]) {
             for (const [options] of vi.mocked(mock).mock.calls) {
                 expect(options).toMatchObject({ withoutTerminal });
             }
         }
+    });
+});
+
+describe('the detected fields (AC9)', () => {
+    test('rule sets and tooling config are never asked, and are carried over', async () => {
+        const order = answers({ texts: [...keepEverything] });
+        const { answer } = prompts({ found: false });
+        const start: PrimerDefaults = {
+            ...defaults,
+            ruleSets: ['hola', 'changesets'],
+            toolingConfig: ['.hola.config.js', '.changeset/config.json'],
+        };
+
+        await expect(answer(start)).resolves.toMatchObject({
+            ruleSets: ['hola', 'changesets'],
+            toolingConfig: ['.hola.config.js', '.changeset/config.json'],
+        });
+        expect(order).toEqual(QUESTIONS);
+        expect(order.join('\n')).not.toMatch(/rule set|tooling/i);
+    });
+});
+
+describe('chooseSkills (AC11)', () => {
+    test('asks one multi-select, with the suggested skills ticked and hinted', async () => {
+        vi.mocked(multiselect).mockResolvedValue(['make-component']);
+
+        const { chooseSkills, run } = prompts();
+
+        await expect(
+            chooseSkills({
+                offered: [
+                    'component-tests-and-stories',
+                    'db-migration',
+                    'make-component',
+                ],
+                suggested: ['component-tests-and-stories', 'make-component'],
+            }),
+        ).resolves.toEqual(['make-component']);
+        expect(multiselect).toHaveBeenCalledTimes(1);
+        expect(multiselect).toHaveBeenCalledWith({
+            message: 'Skills to add to .claude/skills (for Primer)',
+            options: [
+                {
+                    value: 'component-tests-and-stories',
+                    label: 'component-tests-and-stories',
+                    hint: 'suggested',
+                },
+                { value: 'db-migration', label: 'db-migration' },
+                {
+                    value: 'make-component',
+                    label: 'make-component',
+                    hint: 'suggested',
+                },
+            ],
+            initialValues: ['component-tests-and-stories', 'make-component'],
+            required: false,
+            withoutTerminal,
+        });
+        expect(run).not.toHaveBeenCalled();
+    });
+
+    test('nothing suggested: nothing ticked', async () => {
+        vi.mocked(multiselect).mockResolvedValue([]);
+
+        const { chooseSkills } = prompts({ found: false });
+
+        await expect(
+            chooseSkills({ offered: ['db-migration'], suggested: [] }),
+        ).resolves.toEqual([]);
+        expect(multiselect).toHaveBeenCalledWith(
+            expect.objectContaining({
+                options: [{ value: 'db-migration', label: 'db-migration' }],
+                initialValues: [],
+                required: false,
+            }),
+        );
     });
 });
 
