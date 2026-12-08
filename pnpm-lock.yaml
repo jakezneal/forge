@@ -191,6 +191,9 @@ importers:
       '@jakezneal/cli-kit':
         specifier: ^0.1.0
         version: 0.1.0
+      '@jakezneal/primer':
+        specifier: ^0.1.0
+        version: 0.1.0
       citty:
         specifier: ^0.2.2
         version: 0.2.2
@@ -300,6 +303,11 @@ packages:
 
   '@jakezneal/prettier-config@0.2.0':
     resolution: {integrity: sha512-bnSg1piorpRTTLz6vu4kKjLUzRSTdF6UgYQXqpYuaREtPUUjGtjux65UKqqAzEsYCOI1mMYV+bY+iSHMWOBZNg==}
+
+  '@jakezneal/primer@0.1.0':
+    resolution: {integrity: sha512-kGEV0Qc5Nd7aB36chbmPQtrfW/pN6yhaJpOjcYZON2dXm0S8l0nbK+zOcx1TFc/xtef5l3t44u+YgB5l6kWx9g==}
+    engines: {node: '>=22.13.0'}
+    hasBin: true
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1182,6 +1190,12 @@ snapshots:
       pathe: 2.0.3
 
   '@jakezneal/prettier-config@0.2.0': {}
+
+  '@jakezneal/primer@0.1.0':
+    dependencies:
+      '@clack/prompts': 1.9.0
+      '@jakezneal/cli-kit': 0.1.0
+      citty: 0.2.2
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

@@ -58,6 +58,7 @@
     "dependencies": {
         "@clack/prompts": "^1.9.0",
         "@jakezneal/cli-kit": "^0.1.0",
+        "@jakezneal/primer": "^0.1.0",
         "citty": "^0.2.2"
     },
     "devDependencies": {

@@ -1,2 +1,3 @@
 minimumReleaseAgeExclude:
   - '@jakezneal/cli-kit@0.1.0'
+  - '@jakezneal/primer@0.1.0'

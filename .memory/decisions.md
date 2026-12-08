@@ -66,6 +66,14 @@ Durable project decisions and why they were made. Newest first.
 - **Consequences**: a new Hola option needs a Forge change. Existing configs are never read, so the hint stays `ui/AppAlert` for them.
 - **Revisit when**: Hola gains non-interactive `init` flags, or c12's lookup changes.
 
+### 08/12/2026: How `forge add primer` behaves
+
+- **Decision**: Forge drives published `@jakezneal/primer@^0.1.0` in-process (fields in one `FIELDS` table), renders into a private temp folder and does every write itself (exclusive create, byte-for-byte re-read, atomic replace). Interactively, Claude Code (`claude -p`, read-only tools, `--restricted`, `.env`/`.npmrc`/keys denied, prompt on stdin) gathers context after consent, and the user uses or edits it; otherwise detection plus questions. `--yes` never runs the agent and needs a usable `package.json` description. An existing `AGENTS.md` can be merged by Claude Code (no tools; the user reviews a diff, lost lines and notes; confirm defaults to No when lines are lost), replaced (diff first) or kept; `--yes` always keeps it and `--force` has no effect. An existing `CLAUDE.md` gets `@AGENTS.md` prepended. The detected `package.json` name is untrusted: if it fails the text rules, the folder name or `project` is used. Merge notes are limited in prompt and schema; over-long ones are shortened with `…`, extras dropped. Claude Code is stopped on timeout, overflow, abort or Forge exiting (SIGTERM, then SIGKILL after 2 s where possible).
+- **Context**: Run 4. The user chose agent merging of existing AGENTS.md (Q3 C), which widens the 07/12/2026 agent-use decision.
+- **Alternatives considered**: letting `prime()` write; one agent call for context and merge; `--yes --force` replacing without review; backups.
+- **Consequences**: Primer's newer releases (0.3.0 has skills and a reworked schema) need a follow-up run. Merges can drop or reword lines; they're always shown.
+- **Revisit when**: Moving to a newer Primer, or adding Codex as a runner.
+
 ## Template
 
 ### DD/MM/YYYY: Decision title

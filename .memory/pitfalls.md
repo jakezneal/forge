@@ -49,7 +49,7 @@ Traps future agents and people should avoid. Newest first.
 - **Symptom**: A `\uFEFF` escape in a test turns into an invisible literal BOM character.
 - **Cause**: Agent file-editing tools can write the character instead of the escape.
 - **How to avoid it**: Use the escape, and check after editing.
-- **How to check**: `LC_ALL=C grep -rln $'\xef\xbb\xbf' src test` prints nothing. Run it after creating files with the Write tool too, not only after edits (it happened again in a new file in run 2).
+- **How to check**: `LC_ALL=C grep -rln $'\xef\xbb\xbf' src test` prints nothing. Run it after creating files with the Write tool too, not only after edits (it happened again in a new file in run 2). The same happens to other escapes (U+202A to U+202E, U+2066 to U+2069, U+FFFD, U+2212, U+2028), which the BOM grep doesn't catch: scan for non-ASCII and control characters with a Node script built from numeric code points (run 4, 08/12/2026).
 
 ### 07/12/2026: `@jakezneal/prettier-config` 0.2.0 can't be `require`d
 
@@ -121,6 +121,27 @@ Traps future agents and people should avoid. Newest first.
 - **Cause**: Hola 1.11.1 puts `defaultPath` in front of the whole path and `prefix` in front of the name, and requires two words (two capitals) only when no prefix is in use.
 - **How to avoid it**: Build hints from the settings Forge wrote (see the Hola decision).
 - **How to check**: Run the printed command with `--skipConfirmation` against a Forge-written config.
+
+### 08/12/2026: Running `claude -p` safely in someone else's project
+
+- **Symptom**: A target repo's hooks or MCP servers could run (`-p` skips the trust dialog); failures look like success.
+- **Cause**: Project settings load by default. Failures still print a JSON result on stdout; login and API errors come back as `subtype: success` with `is_error: true` (2.1.331).
+- **How to avoid it**: Use `--restricted` (2.1.248+), `--strict-mcp-config`, `--tools`, `--permission-mode dontAsk`, prompts on stdin. Check `is_error` and `subtype`, not only the exit code. State every length and count limit in both the prompt and `--json-schema`; Claude Code checks the schema with Ajv and retries up to 5 times (then `error_max_structured_output_retries`).
+- **How to check**: `src/agent/claude.ts` and `test/agent-claude.test.ts`.
+
+### 08/12/2026: clack 1.9.0's spinner and signals
+
+- **Symptom**: A child process keeps running after Ctrl+C or a `kill` during a spinner.
+- **Cause**: Keyboard Ctrl+C during a spinner calls `process.exit(0)` (raw-mode `block()`), so no SIGINT reaches children. A SIGINT/SIGTERM sent to the process is caught by the spinner's own listeners, which only cancel it.
+- **How to avoid it**: Stop children from a `process.once('exit')` hook, and abort them from `spinner({ onCancel })`, as `runClaude` and `withSpinner` do.
+- **How to check**: the R2 and R5 tests in `test/agent-claude.test.ts`.
+
+### 08/12/2026: Primer 0.1.0 quirks
+
+- **Symptom**: `prime()` rejects a run that only needs `CLAUDE.md`; repository text reaches the terminal.
+- **Cause**: `prime()` checks the whole context even when `AGENTS.md` is skipped, and writes without exclusive create or atomic replace. `detectContext` returns the `package.json` name with only the ends trimmed.
+- **How to avoid it**: Render into a temp folder with a stand-in context; treat the detected name as untrusted text.
+- **How to check**: `src/tools/primer/render.ts`, `detect.ts`.
 
 ## Template
 

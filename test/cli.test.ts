@@ -4,9 +4,12 @@ import { createRequire } from 'node:module';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
+import { claudeCalls, fakeClaude } from './helpers/claude';
 import {
+    ageFile,
     cleanupProjects,
     createProject,
+    mtimeOf,
     readJson,
     readText,
     snapshot,
@@ -144,7 +147,7 @@ describe('tool names (AC2)', () => {
 
         expect(status).toBe(1);
         expect(output).toContain(
-            'Unknown tool "nope". Available: prettier, eslint, hola.',
+            'Unknown tool "nope". Available: prettier, eslint, hola, primer.',
         );
         expect(snapshot(cwd)).toEqual(before);
         expect(calls(fake)).toEqual([]);
@@ -600,4 +603,216 @@ describe('forge add hola', () => {
             expect(snapshot(cwd)).toEqual(before);
         },
     );
+});
+
+describe('forge add primer', () => {
+    const demo = {
+        name: 'demo-lib',
+        description: 'a tiny maths library',
+        scripts: { test: 'vitest run', build: 'tsdown' },
+        devDependencies: { typescript: '^5.9.0', vitest: '^4.0.0' },
+    };
+
+    /**
+     * Runs Forge with a logging fake `claude` that exits 1 first on PATH, so
+     * a test can check Claude Code was never started.
+     */
+    const runPrimer = (cwd: string, args: string[]) => {
+        const fake = fakeBin();
+        const claude = fakeClaude(fake.bin);
+        const result = run(cwd, args, {
+            fake,
+            env: { FAKE_CLAUDE_LOG: claude.log, FAKE_CLAUDE_EXIT: '1' },
+        });
+
+        return { ...result, claudeCalls: claudeCalls(claude) };
+    };
+
+    posixOnly(
+        'forge add --help lists primer, and --force is unchanged (AC1, AC3)',
+        () => {
+            const { status, output } = run(createProject(), ['add', '--help']);
+
+            expect(status).toBe(0);
+            expect(output).toContain('prettier, eslint, hola, primer');
+            expect(output).toContain(
+                'With --yes, allow deleting an old config after moving its options',
+            );
+        },
+    );
+
+    posixOnly(
+        'runs Primer after ESLint, so it sees the lint script (AC2)',
+        () => {
+            const cwd = createProject({ manifest: demo });
+            const { status, output, fake, claudeCalls } = runPrimer(cwd, [
+                'add',
+                'primer',
+                'eslint',
+                '--yes',
+            ]);
+
+            expect(status).toBe(0);
+            expect(calls(fake)).toHaveLength(1);
+            expect(output).toContain('Created eslint.config.mjs');
+            expect(output).toContain('Created AGENTS.md');
+            expect(readText(cwd, 'AGENTS.md')).toContain(
+                '1. Capture a baseline before changing anything: `pnpm run lint`, `pnpm run test`.',
+            );
+            expect(claudeCalls).toEqual([]);
+        },
+    );
+
+    posixOnly("doesn't run Primer when an earlier tool stops (AC2)", () => {
+        const cwd = createProject({
+            manifest: {
+                ...demo,
+                devDependencies: {
+                    ...demo.devDependencies,
+                    prettier: '^2.0.0',
+                },
+            },
+        });
+        const before = snapshot(cwd);
+        const { status, output, fake, claudeCalls } = runPrimer(cwd, [
+            'add',
+            'primer',
+            'prettier',
+            '--yes',
+        ]);
+
+        expect(status).toBe(1);
+        expect(output).toContain('Prettier 2.0.0 is installed.');
+        expect(output).not.toContain('AGENTS.md');
+        expect(calls(fake)).toEqual([]);
+        expect(snapshot(cwd)).toEqual(before);
+        expect(claudeCalls).toEqual([]);
+    });
+
+    posixOnly('sets up a fresh project (AC4)', () => {
+        const cwd = createProject({ manifest: demo });
+        const manifest = readText(cwd, 'package.json');
+        const { status, output, fake, claudeCalls } = runPrimer(cwd, [
+            'add',
+            'primer',
+            '--yes',
+        ]);
+
+        expect(status).toBe(0);
+        expect(readText(cwd, 'AGENTS.md')).toContain(
+            '\ndemo-lib is a tiny maths library: TypeScript, Vitest.',
+        );
+        expect(readText(cwd, 'CLAUDE.md')).toBe('@AGENTS.md\n');
+        expect(readText(cwd, 'package.json')).toBe(manifest);
+        expect(output).toContain('Created AGENTS.md');
+        expect(output).toContain('Created CLAUDE.md');
+        expect(calls(fake)).toEqual([]);
+        expect(claudeCalls).toEqual([]);
+    });
+
+    posixOnly('stops without a description (AC5)', () => {
+        const cwd = createProject({
+            manifest: { ...demo, description: undefined },
+        });
+        const before = snapshot(cwd);
+        const { status, output, fake, claudeCalls } = runPrimer(cwd, [
+            'add',
+            'primer',
+            '--yes',
+        ]);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            "Forge couldn't detect what this project is for AGENTS.md (package.json has no usable description). Run forge add primer without --yes to describe it.",
+        );
+        expect(snapshot(cwd)).toEqual(before);
+        expect(calls(fake)).toEqual([]);
+        expect(claudeCalls).toEqual([]);
+    });
+
+    posixOnly('stops without a tech stack (AC5)', () => {
+        const cwd = createProject({
+            manifest: { description: 'a tiny maths library' },
+        });
+        const before = snapshot(cwd);
+        const { status, output } = runPrimer(cwd, ['add', 'primer', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            "Forge couldn't detect this project's tech stack for AGENTS.md. Run forge add primer without --yes to describe it.",
+        );
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly(
+        'keeps an existing AGENTS.md, even with --force (AC3, AC7)',
+        () => {
+            const cwd = createProject({
+                manifest: demo,
+                files: { 'AGENTS.md': '# Project notes\n' },
+            });
+
+            ageFile(cwd, 'AGENTS.md');
+
+            const time = mtimeOf(cwd, 'AGENTS.md');
+            const { status, output, claudeCalls } = runPrimer(cwd, [
+                'add',
+                'primer',
+                '--yes',
+                '--force',
+            ]);
+
+            expect(status).toBe(0);
+            expect(readText(cwd, 'AGENTS.md')).toBe('# Project notes\n');
+            expect(mtimeOf(cwd, 'AGENTS.md')).toBe(time);
+            expect(output).toContain(
+                "AGENTS.md already exists, so Forge left it alone. Run forge add primer without --yes to merge Primer's rules into it.",
+            );
+            expect(output).toContain('Created CLAUDE.md');
+            expect(claudeCalls).toEqual([]);
+        },
+    );
+
+    posixOnly('reports a second run as already set up (AC10)', () => {
+        const cwd = createProject({ manifest: demo });
+
+        runPrimer(cwd, ['add', 'primer', '--yes']);
+
+        const before = snapshot(cwd);
+        const { status, output, fake, claudeCalls } = runPrimer(cwd, [
+            'add',
+            'primer',
+            '--yes',
+        ]);
+
+        expect(status).toBe(0);
+        expect(output).toContain('Primer is already set up');
+        expect(snapshot(cwd)).toEqual(before);
+        expect(calls(fake)).toEqual([]);
+        expect(claudeCalls).toEqual([]);
+    });
+
+    posixOnly('without a terminal, exits 1 before asking (AC18)', () => {
+        const withoutTerminal =
+            'Forge needs a terminal to ask how to set up Primer. Pass --yes to use the detected settings.';
+
+        const cases: Record<string, string>[] = [
+            {},
+            { 'AGENTS.md': '# Project notes\n' },
+        ];
+
+        for (const files of cases) {
+            const cwd = createProject({ manifest: demo, files });
+            const before = snapshot(cwd);
+            const { status, output, claudeCalls } = runPrimer(cwd, [
+                'add',
+                'primer',
+            ]);
+
+            expect(status).toBe(1);
+            expect(output).toContain(withoutTerminal);
+            expect(snapshot(cwd)).toEqual(before);
+            expect(claudeCalls).toEqual([]);
+        }
+    });
 });

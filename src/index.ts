@@ -28,3 +28,13 @@ export type {
     PrettierIgnoreResult,
     PrettierPlan,
 } from './tools/prettier';
+export { addPrimer } from './tools/primer';
+export type {
+    AddPrimerOptions,
+    AddPrimerResult,
+    AgentsChoice,
+    MergeOutcome,
+    PrimerDefaults,
+    PrimerPlan,
+    PrimerSettings,
+} from './tools/primer';

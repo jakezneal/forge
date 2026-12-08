@@ -4,23 +4,24 @@ A CLI and library that sets up my usual tools and configs in any codebase, new o
 
 ## Tools
 
-| Tool       | What Forge sets up                                                                                                                                                                                                                              |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prettier` | `prettier` and `@jakezneal/prettier-config`, a `prettier.config.mjs` (existing options are kept as overrides), lockfile entries in `.prettierignore`, and `format` / `format:check` scripts                                                     |
-| `eslint`   | `eslint`, `typescript-eslint` and `@jakezneal/eslint-config-basic` (or `-vue` for Vue and Nuxt), plus `typescript` if missing and `eslint-config-prettier` if Prettier is used. Writes `eslint.config.mjs` and adds `lint` / `lint:fix` scripts |
-| `hola`     | `@jakezneal/hola`, a `.hola.config.js` built from a few questions (framework, Storybook, tests, default path, prefix) when no Hola config exists, and a `make:component` script                                                                 |
+| Tool       | What Forge sets up                                                                                                                                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `prettier` | `prettier` and `@jakezneal/prettier-config`, a `prettier.config.mjs` (existing options are kept as overrides), lockfile entries in `.prettierignore`, and `format` / `format:check` scripts                                                                                                                              |
+| `eslint`   | `eslint`, `typescript-eslint` and `@jakezneal/eslint-config-basic` (or `-vue` for Vue and Nuxt), plus `typescript` if missing and `eslint-config-prettier` if Prettier is used. Writes `eslint.config.mjs` and adds `lint` / `lint:fix` scripts                                                                          |
+| `hola`     | `@jakezneal/hola`, a `.hola.config.js` built from a few questions (framework, Storybook, tests, default path, prefix) when no Hola config exists, and a `make:component` script                                                                                                                                          |
+| `primer`   | `AGENTS.md` and `CLAUDE.md` from [Primer](https://github.com/jakezneal/packages). With your consent, Claude Code reads the codebase (read-only) to fill in the context, which you review or edit; otherwise Forge asks. An existing `AGENTS.md` can be merged by Claude Code (you review a diff first), replaced or kept |
 
-Coming next: [primer](https://github.com/jakezneal/packages) with agent-gathered context about the codebase, and an all-in-one picker.
+Coming next: an oxlint tool and an all-in-one picker. The `primer` tool needs [Claude Code](https://code.claude.com) 2.1.248 or later for the agent steps; without it, Forge asks questions instead.
 
 ## Usage
 
 Run it from the root of a project that has a `package.json`. Forge works with npm, pnpm, yarn and bun, and uses whichever the project's lockfile points to.
 
 ```sh
-npx @jakezneal/forge add prettier eslint hola
+npx @jakezneal/forge add prettier eslint hola primer
 ```
 
-Forge shows a plan of every change and asks before applying it. Tools always run in the order `prettier`, `eslint`, `hola`, whatever order you type them in.
+Forge shows a plan of every change and asks before applying it. Tools always run in the order `prettier`, `eslint`, `hola`, `primer`, whatever order you type them in.
 
 | Flag            | Effect                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------- |
@@ -41,7 +42,7 @@ Forge shows a plan of every change and asks before applying it. Tools always run
 Each tool is also available as a function that prints nothing and returns what it did:
 
 ```ts
-import { addEslint, addHola, addPrettier } from '@jakezneal/forge';
+import { addEslint, addHola, addPrettier, addPrimer } from '@jakezneal/forge';
 
 const result = await addPrettier({ cwd: process.cwd() });
 ```
