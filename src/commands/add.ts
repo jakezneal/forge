@@ -11,6 +11,11 @@ import { toolNames, tools, type Tool, type ToolMessage } from '../tools';
 const WITHOUT_TERMINAL =
     'Forge needs a terminal to confirm changes. Pass --yes to apply them without asking.';
 
+/** Tools Forge no longer sets up, and what to say instead. */
+const REPLACED: Record<string, string> = {
+    eslint: 'Forge sets up oxlint instead of ESLint now.',
+};
+
 const report = (messages: ToolMessage[]): void => {
     for (const { level, text } of messages) {
         log[level](text);
@@ -28,14 +33,21 @@ const fail = (error: unknown): void => {
 
 /**
  * Validates the requested tools and returns each once, in the registry's
- * order (whatever order they were given in), so Prettier runs before ESLint.
+ * order (whatever order they were given in), so Primer runs after the
+ * tools whose scripts it describes.
  */
 const requestedTools = (names: string[]): Tool[] | undefined => {
     const unique = [...new Set(names)];
     const unknown = unique.find((name) => !Object.hasOwn(tools, name));
 
     if (unknown !== undefined) {
-        fail(`Unknown tool "${unknown}". Available: ${toolNames.join(', ')}.`);
+        const replaced = Object.hasOwn(REPLACED, unknown)
+            ? ` ${REPLACED[unknown]}`
+            : '';
+
+        fail(
+            `Unknown tool "${unknown}". Available: ${toolNames.join(', ')}.${replaced}`,
+        );
 
         return undefined;
     }

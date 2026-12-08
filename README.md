@@ -7,21 +7,21 @@ A CLI and library that sets up my usual tools and configs in any codebase, new o
 | Tool       | What Forge sets up                                                                                                                                                                                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `prettier` | `prettier` and `@jakezneal/prettier-config`, a `prettier.config.mjs` (existing options are kept as overrides), lockfile entries in `.prettierignore`, and `format` / `format:check` scripts                                                                                                                              |
-| `eslint`   | `eslint`, `typescript-eslint` and `@jakezneal/eslint-config-basic` (or `-vue` for Vue and Nuxt), plus `typescript` if missing and `eslint-config-prettier` if Prettier is used. Writes `eslint.config.mjs` and adds `lint` / `lint:fix` scripts                                                                          |
+| `oxlint`   | `oxlint` and `@jakezneal/oxlint-config`. Writes `oxlint.config.ts` (or `.mts` when the package isn't an ES module) and adds `lint` / `lint:fix` scripts. Leaves an existing ESLint setup alone                                                                                                                           |
 | `hola`     | `@jakezneal/hola`, a `.hola.config.js` built from a few questions (framework, Storybook, tests, default path, prefix) when no Hola config exists, and a `make:component` script                                                                                                                                          |
 | `primer`   | `AGENTS.md` and `CLAUDE.md` from [Primer](https://github.com/jakezneal/packages). With your consent, Claude Code reads the codebase (read-only) to fill in the context, which you review or edit; otherwise Forge asks. An existing `AGENTS.md` can be merged by Claude Code (you review a diff first), replaced or kept |
 
-Coming next: an oxlint tool and an all-in-one picker. The `primer` tool needs [Claude Code](https://code.claude.com) 2.1.248 or later for the agent steps; without it, Forge asks questions instead.
+Coming next: an all-in-one picker. The `primer` tool needs [Claude Code](https://code.claude.com) 2.1.248 or later for the agent steps; without it, Forge asks questions instead.
 
 ## Usage
 
 Run it from the root of a project that has a `package.json`. Forge works with npm, pnpm, yarn and bun, and uses whichever the project's lockfile points to.
 
 ```sh
-npx @jakezneal/forge add prettier eslint hola primer
+npx @jakezneal/forge add prettier oxlint hola primer
 ```
 
-Forge shows a plan of every change and asks before applying it. Tools always run in the order `prettier`, `eslint`, `hola`, `primer`, whatever order you type them in.
+Forge shows a plan of every change and asks before applying it. Tools always run in the order `prettier`, `oxlint`, `hola`, `primer`, whatever order you type them in.
 
 | Flag            | Effect                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ Forge shows a plan of every change and asks before applying it. Tools always run
 - **New files are created only if nothing is there.** Forge never writes through symlinks, and `package.json` is replaced atomically with its formatting, key order and line endings kept.
 - **Existing scripts are kept.** A script is added only when its name is free.
 - **Hand-written configs are left alone.** When Forge can't safely edit a config, it prints the lines to add instead.
-- **Unsupported versions stop the run with nothing changed**, for example Prettier 2, ESLint 8 or 10, or TypeScript 7 with the ESLint configs.
+- **Unsupported versions stop the run with nothing changed**, for example Prettier 2, or oxlint 1.98 or later.
 - **Reruns are safe.** Running Forge again on a project it has set up prints "already set up" and changes nothing.
 
 ## Library
@@ -42,7 +42,7 @@ Forge shows a plan of every change and asks before applying it. Tools always run
 Each tool is also available as a function that prints nothing and returns what it did:
 
 ```ts
-import { addEslint, addHola, addPrettier, addPrimer } from '@jakezneal/forge';
+import { addHola, addOxlint, addPrettier, addPrimer } from '@jakezneal/forge';
 
 const result = await addPrettier({ cwd: process.cwd() });
 ```
@@ -51,7 +51,7 @@ Pass `confirm` to approve the plan, `install` to replace the package manager cal
 
 ## Requirements
 
-Node.js 22.13 or later.
+Node.js 22.13 or later (22.18 or later for oxlint to load its TypeScript config).
 
 ## Development
 

@@ -4,13 +4,6 @@ export type {
     InstallCommand,
     PackageManagerType,
 } from './project/package-manager';
-export { addEslint } from './tools/eslint';
-export type {
-    AddEslintOptions,
-    AddEslintResult,
-    EslintConfigResult,
-    EslintPlan,
-} from './tools/eslint';
 export { addHola } from './tools/hola';
 export type {
     AddHolaOptions,
@@ -20,6 +13,13 @@ export type {
     HolaPlan,
     HolaSettings,
 } from './tools/hola';
+export { addOxlint } from './tools/oxlint';
+export type {
+    AddOxlintOptions,
+    AddOxlintResult,
+    OxlintConfigResult,
+    OxlintPlan,
+} from './tools/oxlint';
 export { addPrettier } from './tools/prettier';
 export type {
     AddPrettierOptions,

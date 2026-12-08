@@ -147,7 +147,7 @@ describe('tool names (AC2)', () => {
 
         expect(status).toBe(1);
         expect(output).toContain(
-            'Unknown tool "nope". Available: prettier, eslint, hola, primer.',
+            'Unknown tool "nope". Available: prettier, oxlint, hola, primer.',
         );
         expect(snapshot(cwd)).toEqual(before);
         expect(calls(fake)).toEqual([]);
@@ -335,63 +335,71 @@ describe('without a terminal (AC17)', () => {
     });
 });
 
-describe('forge add eslint', () => {
-    const basic = '@jakezneal/eslint-config-basic';
-    const typescript = { devDependencies: { typescript: '^5' } };
+describe('forge add oxlint', () => {
+    const shared = '@jakezneal/oxlint-config';
+    const esm = { type: 'module' };
+    const oxlintInstall = [
+        'add',
+        '--save-dev',
+        'oxlint@~1.97.0',
+        `${shared}@^0.2.0`,
+    ];
+    const replaced = `Unknown tool "eslint". Available: prettier, oxlint, hola, primer. Forge sets up oxlint instead of ESLint now.`;
 
-    posixOnly('forge add --help lists eslint (AC1)', () => {
+    posixOnly('forge add --help lists oxlint and not eslint (AC1)', () => {
         const { status, output } = run(createProject(), ['add', '--help']);
 
         expect(status).toBe(0);
-        expect(output).toContain('prettier, eslint');
+        expect(output).toContain('prettier, oxlint, hola, primer');
+        expect(output).not.toContain('eslint');
     });
 
-    posixOnly(
-        'runs Prettier before ESLint, whatever the order given (AC2)',
-        () => {
-            const cwd = createProject({ manifest: typescript });
-            const { status, fake } = run(cwd, [
+    posixOnly.each([[['eslint']], [['prettier', 'eslint']]])(
+        'forge add %j says oxlint replaced ESLint (AC2)',
+        (tools) => {
+            const cwd = createProject({ manifest: esm });
+            const before = snapshot(cwd);
+            const { status, output, fake } = run(cwd, [
                 'add',
-                'eslint',
-                'prettier',
-                'eslint',
+                ...tools,
                 '--yes',
             ]);
 
-            expect(status).toBe(0);
-            expect(calls(fake)).toEqual([
-                [
-                    'add',
-                    '--save-dev',
-                    'prettier',
-                    '@jakezneal/prettier-config',
-                    'prettier-plugin-organize-imports',
-                ],
-                [
-                    'add',
-                    '--save-dev',
-                    'eslint@^9.30.1',
-                    'typescript-eslint@^8.74.0',
-                    `${basic}@^0.2.0`,
-                    'eslint-config-prettier@^10.1.1',
-                ],
-            ]);
-            expect(readText(cwd, 'eslint.config.mjs')).toContain(
-                'eslint-config-prettier/flat',
-            );
+            expect(status).toBe(1);
+            expect(output).toContain(replaced);
+            expect(calls(fake)).toEqual([]);
+            expect(snapshot(cwd)).toEqual(before);
         },
     );
 
-    posixOnly("doesn't run ESLint when Prettier stops (AC2)", () => {
+    posixOnly(
+        'runs Prettier before oxlint, whatever the order given (AC3)',
+        () => {
+            const cwd = createProject({ manifest: esm });
+            const { status, fake } = run(cwd, [
+                'add',
+                'oxlint',
+                'prettier',
+                'oxlint',
+                '--yes',
+            ]);
+            const logged = calls(fake);
+
+            expect(status).toBe(0);
+            expect(logged).toHaveLength(2);
+            expect(logged[0]).toContain('prettier');
+            expect(logged[1]).toEqual(oxlintInstall);
+        },
+    );
+
+    posixOnly("doesn't run oxlint when Prettier stops (AC3)", () => {
         const cwd = createProject({
-            manifest: {
-                devDependencies: { typescript: '^5', prettier: '^2.0.0' },
-            },
+            manifest: { ...esm, devDependencies: { prettier: '^2.0.0' } },
         });
         const before = snapshot(cwd);
         const { status, output, fake } = run(cwd, [
             'add',
-            'eslint',
+            'oxlint',
             'prettier',
             '--yes',
         ]);
@@ -402,50 +410,43 @@ describe('forge add eslint', () => {
         expect(snapshot(cwd)).toEqual(before);
     });
 
-    posixOnly('sets up a fresh project (AC3)', () => {
-        const cwd = createProject({ manifest: typescript });
-        const { status, output, fake } = run(cwd, ['add', 'eslint', '--yes']);
+    posixOnly('sets up a fresh project (AC4)', () => {
+        const cwd = createProject({ manifest: esm });
+        const { status, output, fake } = run(cwd, ['add', 'oxlint', '--yes']);
 
         expect(status).toBe(0);
-        expect(calls(fake)).toEqual([
-            [
-                'add',
-                '--save-dev',
-                'eslint@^9.30.1',
-                'typescript-eslint@^8.74.0',
-                `${basic}@^0.2.0`,
-            ],
-        ]);
-        expect(readText(cwd, 'eslint.config.mjs')).toContain('...basic];');
+        expect(calls(fake)).toEqual([oxlintInstall]);
+        expect(readText(cwd, 'oxlint.config.ts')).toContain(
+            '    extends: [config],\n',
+        );
         expect(readJson(cwd, 'package.json').scripts).toEqual({
-            lint: 'eslint . --max-warnings 0',
-            'lint:fix': 'eslint . --fix',
+            lint: 'oxlint --deny-warnings',
+            'lint:fix': 'oxlint --fix',
         });
-        expect(output).toContain('Created eslint.config.mjs');
+        expect(output).toContain('Created oxlint.config.ts');
         expect(output).toContain('Added scripts: lint, lint:fix');
+        expect(output).not.toContain('oxlint needs Node');
     });
 
-    posixOnly('stops on ESLint 8 with nothing changed (AC8)', () => {
+    posixOnly('stops on oxlint 1.98 with nothing changed (AC8)', () => {
         const cwd = createProject({
-            manifest: {
-                devDependencies: { typescript: '^5', eslint: '^8.0.0' },
-            },
+            manifest: { ...esm, devDependencies: { oxlint: '^1.98.0' } },
         });
         const before = snapshot(cwd);
-        const { status, output, fake } = run(cwd, ['add', 'eslint', '--yes']);
+        const { status, output, fake } = run(cwd, ['add', 'oxlint', '--yes']);
 
         expect(status).toBe(1);
         expect(output).toContain(
-            'ESLint 8.0.0 is installed. Forge needs ESLint 9, so upgrade ESLint and move to a flat config (eslint.config.*) first: https://eslint.org/docs/latest/use/configure/migration-guide',
+            "oxlint 1.98.0 is installed. @jakezneal/oxlint-config supports oxlint 1.97 only, so Forge can't set it up here yet.",
         );
         expect(calls(fake)).toEqual([]);
         expect(snapshot(cwd)).toEqual(before);
     });
 
     posixOnly('without a terminal, exits 1 and changes nothing (AC15)', () => {
-        const cwd = createProject({ manifest: typescript });
+        const cwd = createProject({ manifest: esm });
         const before = snapshot(cwd);
-        const { status, output, fake } = run(cwd, ['add', 'eslint']);
+        const { status, output, fake } = run(cwd, ['add', 'oxlint']);
 
         expect(status).toBe(1);
         expect(output).toContain(
@@ -456,15 +457,15 @@ describe('forge add eslint', () => {
     });
 
     posixOnly('reports a second run as already set up (AC13)', () => {
-        const cwd = createProject({ manifest: typescript });
+        const cwd = createProject({ manifest: esm });
 
-        run(cwd, ['add', 'prettier', 'eslint', '--yes']);
+        run(cwd, ['add', 'prettier', 'oxlint', '--yes']);
 
         const before = snapshot(cwd);
-        const { status, output, fake } = run(cwd, ['add', 'eslint']);
+        const { status, output, fake } = run(cwd, ['add', 'oxlint']);
 
         expect(status).toBe(0);
-        expect(output).toContain('ESLint is already set up');
+        expect(output).toContain('oxlint is already set up');
         expect(calls(fake)).toEqual([]);
         expect(snapshot(cwd)).toEqual(before);
     });
@@ -478,7 +479,7 @@ describe('forge add hola', () => {
         const { status, output } = run(createProject(), ['add', '--help']);
 
         expect(status).toBe(0);
-        expect(output).toContain('prettier, eslint, hola');
+        expect(output).toContain('prettier, oxlint, hola');
     });
 
     posixOnly(
@@ -634,7 +635,7 @@ describe('forge add primer', () => {
             const { status, output } = run(createProject(), ['add', '--help']);
 
             expect(status).toBe(0);
-            expect(output).toContain('prettier, eslint, hola, primer');
+            expect(output).toContain('prettier, oxlint, hola, primer');
             expect(output).toContain(
                 'With --yes, allow deleting an old config after moving its options',
             );
@@ -642,20 +643,23 @@ describe('forge add primer', () => {
     );
 
     posixOnly(
-        'runs Primer after ESLint, so it sees the lint script (AC2)',
+        'runs Primer after oxlint, so it sees the lint script (AC2)',
         () => {
             const cwd = createProject({ manifest: demo });
             const { status, output, fake, claudeCalls } = runPrimer(cwd, [
                 'add',
                 'primer',
-                'eslint',
+                'oxlint',
                 '--yes',
             ]);
 
             expect(status).toBe(0);
             expect(calls(fake)).toHaveLength(1);
-            expect(output).toContain('Created eslint.config.mjs');
+            expect(output).toContain('Created oxlint.config.mts');
             expect(output).toContain('Created AGENTS.md');
+            expect(output.indexOf('Created oxlint.config.mts')).toBeLessThan(
+                output.indexOf('Created AGENTS.md'),
+            );
             expect(readText(cwd, 'AGENTS.md')).toContain(
                 '1. Capture a baseline before changing anything: `pnpm run lint`, `pnpm run test`.',
             );

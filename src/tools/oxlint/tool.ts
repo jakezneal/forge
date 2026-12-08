@@ -1,15 +1,15 @@
 import type { Tool } from '../types';
-import { addEslint } from './index';
+import { addOxlint } from './index';
 import { describePlan, reportResult } from './report';
 
-/** `--force` has no effect: setting up ESLint never deletes anything. */
-export const eslintTool: Tool = {
-    name: 'eslint',
-    label: 'ESLint',
-    description: 'ESLint with @jakezneal/eslint-config-basic or -vue',
+/** `--force` has no effect: setting up oxlint never deletes anything. */
+export const oxlintTool: Tool = {
+    name: 'oxlint',
+    label: 'oxlint',
+    description: 'oxlint with @jakezneal/oxlint-config',
     run: async ({ cwd, confirm }) =>
         reportResult(
-            await addEslint({
+            await addOxlint({
                 cwd,
                 confirm:
                     confirm &&

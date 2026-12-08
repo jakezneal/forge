@@ -1,7 +1,8 @@
 import * as fs from 'node:fs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ForgeError } from '../src/errors';
-import { addEslint } from '../src/tools/eslint';
+import { addOxlint } from '../src/tools/oxlint';
+import { renderConfig } from '../src/tools/oxlint/render';
 import { fakeInstaller } from './helpers/installer';
 import {
     cleanupProjects,
@@ -23,13 +24,11 @@ afterEach(() => {
     cleanupProjects();
 });
 
-const basic = '@jakezneal/eslint-config-basic';
+const shared = '@jakezneal/oxlint-config';
 
 describe('a failed package.json write (AC14)', () => {
     test('says what Forge did, and a rerun finishes', async () => {
-        const cwd = createProject({
-            manifest: { devDependencies: { typescript: '^5' } },
-        });
+        const cwd = createProject({ manifest: { type: 'module' } });
         const installer = fakeInstaller();
 
         vi.mocked(fs.renameSync).mockImplementationOnce(() => {
@@ -37,10 +36,14 @@ describe('a failed package.json write (AC14)', () => {
         });
 
         await expect(
-            addEslint({ cwd, install: installer.install }),
+            addOxlint({
+                cwd,
+                install: installer.install,
+                nodeVersion: '24.0.0',
+            }),
         ).rejects.toThrow(
             new ForgeError(
-                `rename failed. Forge stopped after it installed eslint@^9.30.1, typescript-eslint@^8.74.0, ${basic}@^0.2.0, created eslint.config.mjs. Re-run Forge to finish.`,
+                `rename failed. Forge stopped after it installed oxlint@~1.97.0, ${shared}@^0.2.0, created oxlint.config.ts. Re-run Forge to finish.`,
             ),
         );
 
@@ -50,20 +53,24 @@ describe('a failed package.json write (AC14)', () => {
             [],
         );
         expect(readJson(cwd, 'package.json')).not.toHaveProperty('scripts');
-        expect(readText(cwd, 'eslint.config.mjs')).toContain('...basic');
+        expect(readText(cwd, 'oxlint.config.ts')).toBe(renderConfig());
 
         await expect(
-            addEslint({ cwd, install: installer.install }),
+            addOxlint({
+                cwd,
+                install: installer.install,
+                nodeVersion: '24.0.0',
+            }),
         ).resolves.toMatchObject({
             installed: [],
-            config: { action: 'already', source: 'eslint.config.mjs' },
+            config: { action: 'already', source: 'oxlint.config.ts' },
             files: { written: [], changed: ['package.json'] },
-            scripts: { added: ['lint', 'lint:fix'], kept: [] },
+            scripts: { added: ['lint', 'lint:fix'], kept: [], custom: [] },
         });
         expect(installer.calls).toHaveLength(1);
         expect(readJson(cwd, 'package.json').scripts).toEqual({
-            lint: 'eslint . --max-warnings 0',
-            'lint:fix': 'eslint . --fix',
+            lint: 'oxlint --deny-warnings',
+            'lint:fix': 'oxlint --fix',
         });
     });
 });
