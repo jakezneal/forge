@@ -638,7 +638,7 @@ describe('holaTool (AC3)', () => {
         expect(holaTool).toMatchObject({
             name: 'hola',
             label: 'Hola',
-            description: 'Hola component scaffolding (@jakezneal/hola)',
+            description: 'Hola component scaffolding with @jakezneal/hola',
         });
     });
 

@@ -96,6 +96,17 @@ const hasChanges = (plan: OxlintPlan): boolean =>
     plan.config.kind === 'create' ||
     plan.scripts.add.length > 0;
 
+/**
+ * True when oxlint is set up in the project at `cwd`: its config uses the
+ * shared config and Forge would change nothing. Read-only; throws where
+ * `addOxlint` would stop.
+ */
+export const isOxlintSetUp = (cwd: string): boolean => {
+    const plan = planOxlint(cwd);
+
+    return plan.config.kind === 'already' && !hasChanges(plan);
+};
+
 const configResult = (plan: OxlintPlan): OxlintConfigResult => {
     switch (plan.config.kind) {
         case 'create':

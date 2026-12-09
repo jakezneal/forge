@@ -12,6 +12,8 @@ const main = defineCommand({
         description: 'Set up your usual tools and configs in any codebase',
     },
     subCommands: { add },
+    // Bare `forge` runs `forge add`, flags included.
+    default: 'add',
 });
 
 runMain(main);

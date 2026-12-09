@@ -84,6 +84,18 @@ const hasChanges = (plan: PrettierPlan): boolean =>
     plan.ignore.kind === 'create' ||
     plan.ignore.kind === 'append';
 
+/**
+ * True when Prettier is set up in the project at `cwd`: it uses the shared
+ * config and Forge would change nothing. A config to migrate counts as not
+ * set up. Read-only; throws where `addPrettier` would stop.
+ */
+export const isPrettierSetUp = async (cwd: string): Promise<boolean> => {
+    // mayDelete, so a config to migrate plans instead of stopping for --force.
+    const plan = await planPrettier(cwd, undefined, true);
+
+    return plan.config.kind === 'already' && !hasChanges(plan);
+};
+
 const configResult = (plan: PrettierPlan): PrettierConfigResult => {
     switch (plan.config.kind) {
         case 'create':

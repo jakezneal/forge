@@ -163,17 +163,6 @@ describe('tool names (AC2)', () => {
         expect(calls(fake)).toEqual([]);
     });
 
-    posixOnly('no tool prints the add usage and exits 1', () => {
-        const cwd = createProject();
-        const before = snapshot(cwd);
-        const { status, output } = run(cwd, ['add']);
-
-        expect(status).toBe(1);
-        expect(output).toContain('forge add');
-        expect(output).toContain('prettier');
-        expect(snapshot(cwd)).toEqual(before);
-    });
-
     posixOnly('a repeated tool runs once', () => {
         const cwd = createProject();
         const { status, fake } = run(cwd, [
@@ -868,5 +857,102 @@ describe('forge add primer', () => {
             expect(snapshot(cwd)).toEqual(before);
             expect(claudeCalls).toEqual([]);
         }
+    });
+});
+
+describe('no tools named', () => {
+    const pickWithoutTerminal =
+        'Forge needs a terminal to pick tools. Name the tools and pass --yes instead, for example: forge add prettier oxlint --yes';
+    const nameTools =
+        'Name the tools to set up with --yes, for example: forge add prettier oxlint --yes';
+
+    posixOnly(
+        'without a terminal, forge add exits 1 and changes nothing (AC8)',
+        () => {
+            const cwd = createProject();
+            const before = snapshot(cwd);
+            const { status, output, fake } = run(cwd, ['add']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(pickWithoutTerminal);
+            expect(snapshot(cwd)).toEqual(before);
+            expect(calls(fake)).toEqual([]);
+        },
+    );
+
+    posixOnly('--yes without tools exits 1 and changes nothing (AC9)', () => {
+        for (const args of [
+            ['add', '--yes'],
+            ['add', '-y', '-f'],
+        ]) {
+            const cwd = createProject();
+            const before = snapshot(cwd);
+            const { status, output, fake } = run(cwd, args);
+
+            expect(status).toBe(1);
+            expect(output).toContain(nameTools);
+            expect(output).not.toContain('Which tools');
+            expect(snapshot(cwd)).toEqual(before);
+            expect(calls(fake)).toEqual([]);
+        }
+    });
+
+    posixOnly('stops before the picker without package.json (AC10)', () => {
+        const cwd = tempDir();
+        const { status, output, fake } = run(cwd, ['add']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            `No package.json in ${cwd}. Run Forge from the project root.`,
+        );
+        expect(output).not.toContain('Which tools');
+        expect(output).not.toContain(pickWithoutTerminal);
+        expect(snapshot(cwd)).toEqual({});
+        expect(calls(fake)).toEqual([]);
+    });
+
+    posixOnly(
+        'stops before the picker on an unusable package.json (AC10)',
+        () => {
+            const cwd = createProject({
+                manifest: false,
+                files: { 'package.json': '[]' },
+            });
+            const before = snapshot(cwd);
+            const { status, output } = run(cwd, ['add']);
+
+            expect(status).toBe(1);
+            expect(output).toContain('not a JSON object');
+            expect(output).not.toContain('Which tools');
+            expect(snapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly('bare forge behaves like forge add (AC11)', () => {
+        const cases: [string[], string][] = [
+            [[], pickWithoutTerminal],
+            [['--yes'], nameTools],
+        ];
+
+        for (const [args, message] of cases) {
+            const cwd = createProject();
+            const before = snapshot(cwd);
+            const { status, output, fake } = run(cwd, args);
+
+            expect(status).toBe(1);
+            expect(output).toContain(message);
+            expect(snapshot(cwd)).toEqual(before);
+            expect(calls(fake)).toEqual([]);
+        }
+    });
+
+    posixOnly('forge add --help shows the tools as optional (AC14)', () => {
+        const { status, output } = run(createProject(), ['add', '--help']);
+
+        expect(status).toBe(0);
+        expect(output).toContain(
+            'Tools to set up: prettier, oxlint, hola, primer. Leave out to pick from a list',
+        );
+        expect(output).toContain('[TOOLS]');
     });
 });

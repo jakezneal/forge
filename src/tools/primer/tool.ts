@@ -1,6 +1,7 @@
+import { setUpStatus } from '../status';
 import type { Tool } from '../types';
 import { primerPrompts } from './ask';
-import { addPrimer } from './index';
+import { addPrimer, isPrimerSetUp } from './index';
 import { describePlan, reportResult } from './report';
 
 /**
@@ -11,8 +12,8 @@ import { describePlan, reportResult } from './report';
 export const primerTool: Tool = {
     name: 'primer',
     label: 'Primer',
-    description:
-        'Agent instructions (AGENTS.md, CLAUDE.md) and skills with @jakezneal/primer',
+    description: 'AGENTS.md, CLAUDE.md and skills with @jakezneal/primer',
+    status: (cwd) => setUpStatus(() => isPrimerSetUp(cwd)),
     run: async ({ cwd, confirm }) =>
         reportResult(
             await addPrimer({

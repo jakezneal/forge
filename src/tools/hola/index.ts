@@ -5,6 +5,7 @@ import { runInstall, type Installer } from '../../project/install';
 import { readManifest, writeManifest } from '../../project/package-json';
 import type { PackageManagerType } from '../../project/package-manager';
 import { scriptsOf } from '../../project/scripts';
+import { findConfig } from './detect';
 import { SCRIPTS, type ScriptName } from './packages';
 import { planHola, type HolaAnswer, type HolaPlan } from './plan';
 import { CONFIG_FILE, renderConfig } from './render';
@@ -45,6 +46,23 @@ const hasChanges = (plan: HolaPlan): boolean =>
     plan.packages.length > 0 ||
     plan.config.kind === 'create' ||
     plan.scripts.add.length > 0;
+
+/**
+ * True when Hola is set up in the project at `cwd`: a Hola config exists
+ * and Forge would change nothing. Read-only; throws where `addHola` would
+ * stop.
+ */
+export const isHolaSetUp = async (cwd: string): Promise<boolean> => {
+    // Without a config there's one to create. Planning would also stop in a
+    // project with no single framework, so don't plan.
+    if (findConfig(cwd) === undefined) {
+        return false;
+    }
+
+    const plan = await planHola(cwd);
+
+    return plan.config.kind === 'already' && !hasChanges(plan);
+};
 
 const configResult = (plan: HolaPlan): HolaConfigResult =>
     plan.config.kind === 'create'

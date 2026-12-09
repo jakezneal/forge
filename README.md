@@ -11,21 +11,29 @@ A CLI and library that sets up my usual tools and configs in any codebase, new o
 | `hola`     | `@jakezneal/hola`, a `.hola.config.js` built from a few questions (framework, Storybook, tests, default path, prefix) when no Hola config exists, and a `make:component` script                                                                                                                                                                                                                                                                                                                             |
 | `primer`   | `AGENTS.md` and `CLAUDE.md` from [Primer](https://github.com/jakezneal/packages). With your consent, Claude Code reads the codebase (read-only) to fill in the context, which you review or edit; otherwise Forge asks. An existing `AGENTS.md` can be merged by Claude Code (you review a diff first), replaced or kept. Interactively, Forge also offers Primer's skills for `.claude/skills`, with the ones suggested for the project ticked; it never replaces an existing skill, and `--yes` adds none |
 
-Coming next: an all-in-one picker. The `primer` tool needs [Claude Code](https://code.claude.com) 2.1.248 or later for the agent steps; without it, Forge asks questions instead.
+The `primer` tool needs [Claude Code](https://code.claude.com) 2.1.248 or later for the agent steps; without it, Forge asks questions instead.
 
 ## Usage
 
 Run it from the root of a project that has a `package.json`. Forge works with npm, pnpm, yarn and bun, and uses whichever the project's lockfile points to.
 
 ```sh
+npx @jakezneal/forge
+```
+
+Forge lists every tool for you to pick from. Tools that aren't set up yet start ticked; Hola starts ticked only in React or Vue projects. Each tool you pick asks its own questions, then Forge shows a plan of every change and asks before applying it.
+
+To skip the list, name the tools:
+
+```sh
 npx @jakezneal/forge add prettier oxlint hola primer
 ```
 
-Forge shows a plan of every change and asks before applying it. Tools always run in the order `prettier`, `oxlint`, `hola`, `primer`, whatever order you type them in.
+Tools always run in the order `prettier`, `oxlint`, `hola`, `primer`, whatever order you pick or type them in. `--yes` needs tool names.
 
 | Flag            | Effect                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------- |
-| `--yes`, `-y`   | Apply the changes without asking, using detected settings                                               |
+| `--yes`, `-y`   | Apply the changes without asking, using detected settings (name the tools)                              |
 | `--force`, `-f` | With `--yes`, allow deleting an old Prettier config after moving its options into `prettier.config.mjs` |
 
 ### How it treats existing projects

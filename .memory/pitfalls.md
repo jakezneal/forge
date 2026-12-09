@@ -173,7 +173,7 @@ Traps future agents and people should avoid. Newest first.
 
 ### 08/12/2026: clack 1.9.0 multiselect hints
 
-- **Symptom**: An option's hint (such as `suggested`) disappears.
+- **Symptom**: An option's hint (such as `suggested`, or the picker's `already set up` and `no React or Vue found` notes) disappears.
 - **Cause**: `multiselect` shows an option's `hint` only while it's ticked or focused.
 - **How to avoid it**: Don't carry meaning only in a hint on options that may be unticked.
 - **How to check**: `node_modules/@clack/prompts/dist/index.mjs` around line 480.
@@ -212,6 +212,20 @@ Traps future agents and people should avoid. Newest first.
 - **Cause**: The shared config's peer is `oxlint ~1.97.0`, and oxlint releases weekly. pnpm 12 `add oxlint@<range>` also replaces a `catalog:` spec in `package.json`, leaving the catalog entry stale.
 - **How to avoid it**: Install `oxlint@~1.97.0` in the same command as the shared config; widen the peer range upstream.
 - **How to check**: `npm i -D @jakezneal/oxlint-config` in a project with oxlint 1.96 declared.
+
+### 09/12/2026: A catch-all status wrapper hides guards
+
+- **Symptom**: A test expecting a ticked status passes even when the tool's check throws.
+- **Cause**: `setUpStatus` and Hola's `.catch(() => false)` treat a throw as not set up, so "returned false" and "threw" look the same.
+- **How to avoid it**: In those tests, also assert that `is<Tool>SetUp(cwd)` resolves to `false`, after the `statusOf` call so its snapshot covers the check's first run (`test/tool-status.test.ts`).
+- **How to check**: Remove the guard and see whether the test still passes.
+
+### 09/12/2026: `runClaude` timeout tests are flaky under the full suite
+
+- **Symptom**: `test/agent-claude.test.ts > runClaude (AC13)` "a timeout sends SIGTERM" and the SIGKILL grace-period test fail in a full parallel `pnpm test`.
+- **Cause**: Timing-sensitive under load; seen 09/12/2026, passing when rerun alone and in the next full run.
+- **How to avoid it**: Rerun the file alone before treating a failure there as a regression.
+- **How to check**: `pnpm vitest run --cache=false test/agent-claude.test.ts`.
 
 ## Template
 

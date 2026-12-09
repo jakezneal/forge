@@ -106,6 +106,14 @@ Durable project decisions and why they were made. Newest first.
 - **Consequences**: New code must pass lint and sorted imports. oxlint upgrades wait for the shared config's peer range.
 - **Revisit when**: the shared oxlint config widens its peer range or changes rules.
 
+### 09/12/2026: How the `forge add` picker behaves
+
+- **Decision**: `forge add` with no tools, or bare `forge` (citty `default: 'add'`), opens one multi-select of the registry tools in registry order. A tool starts unticked with `already set up` when its read-only `status(cwd)` says so: Prettier, oxlint and Hola when Forge would change nothing; Primer when `AGENTS.md` exists and `CLAUDE.md` imports it. Hola is ticked only when `react`, `next`, `vue` or `nuxt` is declared, otherwise unticked with `no React or Vue found`. A status check that throws leaves the tool ticked, except Hola, where a throwing set-up check counts as not set up and the React or Vue rule decides. Ticked tools run exactly as named tools do, and a failing tool stops the run. `--yes` with no tools, or no terminal, exits 1 asking for tool names. Tool descriptions are "X with package" with no brackets, because they become clack hints.
+- **Context**: Setting up several tools in one place; plan in `.shield/runs/2026-12-08-forge-picker/`.
+- **Alternatives considered**: all tools ticked; Hola always ticked; `--yes` installing every tool.
+- **Consequences**: Every `Tool` must implement `status(cwd)`, read-only, with no prompts, writes or processes. Every picker run runs every tool's status check, including tools the user won't pick: Prettier and oxlint plan, Hola plans only when it has a config, and Primer only reads `AGENTS.md` and `CLAUDE.md`. The notes show only on the focused row of an unticked tool (clack hint behaviour, accepted). An unknown first word (`forge prettier`) still fails with "Unknown command".
+- **Revisit when**: a tool's set-up check needs prompts or network, or tools gain dependencies on each other.
+
 ## Template
 
 ### DD/MM/YYYY: Decision title

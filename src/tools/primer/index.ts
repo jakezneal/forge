@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ForgeError } from '../../errors';
 import { existingAt, replaceFile, writeNewFile } from '../../project/files';
-import { AGENTS_FILE, CLAUDE_FILE } from './detect';
+import {
+    AGENTS_FILE,
+    CLAUDE_FILE,
+    inspectAgents,
+    inspectClaude,
+} from './detect';
 import {
     planPrimer,
     type AgentsKeptReason,
@@ -116,6 +121,15 @@ const hasChanges = ({ agents, claude, skills }: PrimerPlan): boolean =>
     ['create', 'merge', 'replace'].includes(agents.action) ||
     ['create', 'prepend'].includes(claude.action) ||
     skills.install.length > 0;
+
+/**
+ * True when Primer is set up in the project at `cwd`: `AGENTS.md` exists
+ * and `CLAUDE.md` imports it. Skills are optional, so they don't count.
+ * Read-only, and doesn't plan (planning renders Primer in a temp folder).
+ */
+export const isPrimerSetUp = (cwd: string): boolean =>
+    inspectAgents(cwd).kind !== 'absent' &&
+    inspectClaude(cwd).kind === 'imports';
 
 /** Rethrows a failure after a write, saying what Forge had already done. */
 const stoppedAfter = (error: unknown, done: string[]): Error => {

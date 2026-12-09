@@ -1,12 +1,14 @@
+import { setUpStatus } from '../status';
 import type { Tool } from '../types';
 import { askPlugins } from './ask';
-import { addPrettier } from './index';
+import { addPrettier, isPrettierSetUp } from './index';
 import { describePlan, reportResult } from './report';
 
 export const prettierTool: Tool = {
     name: 'prettier',
     label: 'Prettier',
     description: 'Prettier with @jakezneal/prettier-config',
+    status: (cwd) => setUpStatus(() => isPrettierSetUp(cwd)),
     run: async ({ cwd, force, confirm }) =>
         reportResult(
             await addPrettier({

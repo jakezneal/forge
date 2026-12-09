@@ -17,6 +17,14 @@ export interface ToolRunOptions {
     confirm?: (summary: ToolPlanSummary) => Promise<boolean>;
 }
 
+/** How the `forge add` picker starts a tool. */
+export interface ToolStatus {
+    /** Whether the picker starts with this tool ticked. */
+    ticked: boolean;
+    /** Why it starts unticked, added to its picker hint. */
+    note?: string;
+}
+
 export interface Tool {
     name: string;
     /** The tool's display name, such as `Prettier`. */
@@ -24,4 +32,9 @@ export interface Tool {
     description: string;
     /** Plans, confirms and applies, then returns the lines to report. */
     run: (options: ToolRunOptions) => Promise<ToolMessage[]>;
+    /**
+     * Whether the picker starts with this tool ticked. Read-only: never
+     * prompts, installs, writes or starts a process.
+     */
+    status: (cwd: string) => Promise<ToolStatus>;
 }

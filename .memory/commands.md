@@ -20,7 +20,7 @@ pnpm pack                    # unverified; runs prepack (pnpm build), then write
 
 ```sh
 # full suite:
-pnpm test                    # verified 08/12/2026; 1174 tests in 42 files
+pnpm test                    # verified 09/12/2026; 1216 tests in 44 files (see pitfalls: flaky runClaude timeout tests)
 # single file or test:
 pnpm vitest run test/<file>.test.ts           # verified 07/12/2026
 pnpm vitest run -t "test name"                # unverified
@@ -55,13 +55,13 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - Drive Hola's five questions plus the confirm in a pseudo-terminal: pipe `sleep 3; \r; sleep 1.5; \r; sleep 1.5; \r; sleep 1.5; <path>\r; sleep 1.5; <prefix>\r; sleep 2; \r` into `script -q /dev/null sh -c 'stty cols 160 rows 50; env -u NODE_ENV -u TEST NO_COLOR=1 node /Users/jake/Code/personal/forge/dist/cli.mjs add hola'`. Verified 08/12/2026.
 - Every Vitest run rewrites `node_modules/.vite/vitest/<hash>/results.json`. Read-only checks can run source through jiti with its file cache off instead. Verified 08/12/2026.
 - Compare a change's build output without touching `dist/`: `./node_modules/.bin/tsdown src/index.ts src/cli.ts --unbundle --dts --no-clean -d <scratch dir>`, then `diff -rq dist <scratch dir>`. Verified 08/12/2026.
-- List test names without running them (to check none were removed): `./node_modules/.bin/vitest list --cache=false --fsModuleCache=false <files>`. Verified 08/12/2026.
+- List test names without running them (to check none were removed): `./node_modules/.bin/vitest list --cache=false --fsModuleCache=false <files>`. Verified 08/12/2026. It leaves out `test.skipIf(...)` tests and shows each `test.each` once, so compare the run's test count too (09/12/2026: `test/tool-status.test.ts` lists 21, runs 27).
 - Primer's own CLI is an offline byte-equality reference: in a copy of the fixture, `node /Users/jake/Code/personal/forge/node_modules/@jakezneal/primer/dist/cli.mjs --yes --description "<d>" [--skills all]`. Verified 08/12/2026.
 - In `expect` harnesses, `log_file` with `log_user 0` captured nothing; use `log_user 1` and redirect stdout to a file. Verified 08/12/2026.
 - In zsh, `${PIPESTATUS[0]}` is empty; run a command on its own to get its exit code.
 - In zsh, an empty unquoted variable is dropped from a command's arguments; run expect harnesses under bash with quoted arguments (a misfire once wrote into `dist/cli.mjs`; rebuild if one does).
-- A read-only focused test run: `./node_modules/.bin/vitest run --cache=false --fsModuleCache=false <files>` writes no Vitest cache. Verified 08/12/2026.
-- `/usr/bin/expect` drives clack prompts more reliably than piped sleeps: `set stty_init "cols 160 rows 60"`, `spawn`, match the active glyph (`◆  <message>`), and use `log_file -a` to capture output. Run harness loops under bash (zsh doesn't word-split `$var`). Verified 08/12/2026.
+- A read-only focused test run: `./node_modules/.bin/vitest run --cache=false --fsModuleCache=false <files>` writes no Vitest cache, though it still creates and removes a temporary file in the gitignored `node_modules/.vite-temp`. Verified 08/12/2026.
+- `/usr/bin/expect` drives clack prompts more reliably than piped sleeps: `set stty_init "cols 160 rows 60"`, `spawn`, match the active glyph (`◆  <message>`; matching the message text alone also matches the submitted `◇` line and sends extra keys, re-checked 09/12/2026), and use `log_file -a` to capture output. Run harness loops under bash (zsh doesn't word-split `$var`). Verified 08/12/2026.
 - To signal Forge's own process in a pty run, start it with `node --import file://<preload.mjs>` where the preload writes `process.pid` to a file. Verified 08/12/2026.
 - In agent shells `grep` may be a function running Claude Code's bundled ugrep; use `command grep` or a Node scan for byte checks (BOMs, control characters).
 - Drive a clack confirm in a pseudo-terminal by piping keys with delays: `(sleep 4; printf '\r'; sleep 40) | script -q /dev/null sh -c 'stty cols 140 rows 50; <cmd>'` (`n` declines). Verified 07/12/2026.
@@ -70,3 +70,6 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - No environment variables are needed.
 - Interactive prompts need a terminal. Without one, the `cli-kit` wrappers throw `PROMPT_NEEDS_TERMINAL`, so automated runs must use flags or non-interactive paths.
 - Prettier 3 respects `.gitignore` by default, so `pnpm format` skips the gitignored shield folders.
+- In agent shells neither a non-login nor a login zsh has `node` or `pnpm` on PATH. Use `export PATH="$HOME/.local/share/fnm/node-versions/v26.13.1/installation/bin:$HOME/Library/pnpm/bin:$PATH"` (verified 09/12/2026).
+- To check a read-only code path starts no process, mock `node:child_process` by spreading the actual module and wrapping each function in `vi.fn`, as `test/tool-status.test.ts` does (verified 09/12/2026).
+- To see which files a round touched, compare ctime (`stat -f '%Sc' <file>`), not mtime: a `cp -p` restore keeps the old mtime (verified 09/12/2026).
