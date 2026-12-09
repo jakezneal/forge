@@ -1,5 +1,11 @@
 # @jakezneal/forge
 
+## 0.4.0
+
+### Minor Changes
+
+- c51415f: forge add primer uses Primer 0.3.0: its new template and context fields, and an interactive offer of its skills. Library: PrimerSettings has new required keys, and addPrimer takes chooseSkills.
+
 ## 0.3.0
 
 ### Minor Changes
