@@ -66,7 +66,7 @@ Pass `confirm` to approve the plan and `install` to replace the package manager 
 
 ## Requirements
 
-Node.js 22.13 or later (22.18 or later for oxlint to load its TypeScript config, and for `forge add shield`).
+Node.js 22.18 or later.
 
 ## Development
 

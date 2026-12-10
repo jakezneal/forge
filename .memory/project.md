@@ -10,7 +10,7 @@ Status (10/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier 
 
 - Languages: TypeScript (strict, ESM only: `"type": "module"`), compiled with TypeScript 7 (`typescript@^7`)
 - Frameworks: `citty` (CLI command parsing), `@clack/prompts` (interactive prompts), the maintainer's shared `cli-kit` package (prompt wrappers that throw `PROMPT_CANCELLED` / `PROMPT_NEEDS_TERMINAL`, `promptScope`, and `package.json` readers)
-- Platform and hosting: Node.js. `.node-version` pins 26, and `engines` requires >=22.13.0. Distributed as an npm package with public access.
+- Platform and hosting: Node.js. `.node-version` pins 26, and `engines` requires >=22.18.0 (raised from 22.13 in 0.5.0 to match shield and oxlint TS configs). Distributed as an npm package with public access.
 - Package manager: pnpm (12.x seen locally). A `minimumReleaseAge` policy is active (see `pnpm-workspace.yaml`).
 - Build: `tsdown` (unbundled ESM output to `dist/*.mjs` with `.d.mts` types)
 - Test tools: Vitest 5 (`vitest run`). There is no Vitest config file yet, so the defaults apply.

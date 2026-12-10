@@ -66,7 +66,7 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - In agent shells `grep` may be a function running Claude Code's bundled ugrep; use `command grep` or a Node scan for byte checks (BOMs, control characters).
 - Drive a clack confirm in a pseudo-terminal by piping keys with delays: `(sleep 4; printf '\r'; sleep 40) | script -q /dev/null sh -c 'stty cols 140 rows 50; <cmd>'` (`n` declines). Verified 07/12/2026.
 
-- Node.js 26 per `.node-version` (`engines` requires >=22.13.0). pnpm 12.x is installed locally.
+- Node.js 26 per `.node-version` (`engines` requires >=22.18.0 from 0.5.0). pnpm 12.x is installed locally.
 - No environment variables are needed.
 - Interactive prompts need a terminal. Without one, the `cli-kit` wrappers throw `PROMPT_NEEDS_TERMINAL`, so automated runs must use flags or non-interactive paths.
 - Prettier 3 respects `.gitignore` by default, so `pnpm format` skips the gitignored shield folders.
