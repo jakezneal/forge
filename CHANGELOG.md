@@ -1,5 +1,13 @@
 # @jakezneal/forge
 
+## 0.5.0
+
+### Minor Changes
+
+- 0ab9560: Running `forge` or `forge add` without tool names opens a picker of every tool, with the tools not yet set up ticked (Hola only in React or Vue projects). `--yes` without tool names exits with an error. Naming tools works as before.
+- b7ad850: `forge add shield` installs the shield agent team from `@jakezneal/shield` 0.28.0: it asks which role groups and agent tools to set up, shows shield's own plan, then runs shield's installer. It leaves an existing installation alone, stops before shield writes anything if `.agents`, `.memory`, `.skills`, a chosen tool's folder or anything already on the way to a file in shield's plan (such as `.claude/skills`) is a symlink or a file instead of a folder (and names the link, rather than suggesting shield's `--force`, when shield refuses a file behind one), works without a `package.json`, and needs Node.js 22.18 or later. shield is also in the `forge add` picker, ticked unless it's already set up. Library: `addShield`.
+- 5dbfa5c: Forge now needs Node.js 22.18 or later (it was 22.13), matching `@jakezneal/shield` and oxlint's TypeScript config loading. On Node 22.13 to 22.17, npm warns when installing Forge.
+
 ## 0.4.0
 
 ### Minor Changes
