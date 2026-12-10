@@ -194,6 +194,9 @@ importers:
       '@jakezneal/primer':
         specifier: ^0.3.0
         version: 0.3.0
+      '@jakezneal/shield':
+        specifier: ^0.28.0
+        version: 0.28.0
       citty:
         specifier: ^0.2.2
         version: 0.2.2
@@ -380,6 +383,11 @@ packages:
   '@jakezneal/primer@0.3.0':
     resolution: {integrity: sha512-enH2UN13/9B7c6Dpbkpq2payT9dpKhSjB9n4XUNTtfqaHqQRjs/if8Rzn8oLY7qv0JFShMcznXF7CrjkmVAdTg==}
     engines: {node: '>=22.13.0'}
+    hasBin: true
+
+  '@jakezneal/shield@0.28.0':
+    resolution: {integrity: sha512-RL9bsLsm7AnAaRGpQVc0S0b5PnK+dULN6n87biWwR5OjzxiClLKFS49J7nQfFbGwoW+E7merOmI28BaYan4S5Q==}
+    engines: {node: '>=22.18'}
     hasBin: true
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -1321,6 +1329,9 @@ packages:
       '@yuku-toolchain/wasm':
         optional: true
 
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
 snapshots:
 
   '@babel/code-frame@7.29.17':
@@ -1518,6 +1529,10 @@ snapshots:
       '@clack/prompts': 1.9.0
       '@jakezneal/cli-kit': 0.1.0
       citty: 0.2.2
+
+  '@jakezneal/shield@0.28.0':
+    dependencies:
+      zod: 4.6.7
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -2132,3 +2147,5 @@ snapshots:
       '@yuku-toolchain/linux-x64': 0.30.0
       '@yuku-toolchain/win32-arm64': 0.30.0
       '@yuku-toolchain/win32-x64': 0.30.0
+
+  zod@4.6.7: {}

@@ -114,6 +114,14 @@ Durable project decisions and why they were made. Newest first.
 - **Consequences**: Every `Tool` must implement `status(cwd)`, read-only, with no prompts, writes or processes. Every picker run runs every tool's status check, including tools the user won't pick: Prettier and oxlint plan, Hola plans only when it has a config, and Primer only reads `AGENTS.md` and `CLAUDE.md`. The notes show only on the focused row of an unticked tool (clack hint behaviour, accepted). An unknown first word (`forge prettier`) still fails with "Unknown command".
 - **Revisit when**: a tool's set-up check needs prompts or network, or tools gain dependencies on each other.
 
+### 10/12/2026: How `forge add shield` behaves
+
+- **Decision**: Forge depends on `@jakezneal/shield` (`^0.28.0`, pinned per Forge release) and spawns its `bin` with `node`, no shell, stdin ignored. It reads role groups from `@jakezneal/shield/catalogue` (checked at run time). The plan is shield's `--dry-run` output; the defaults are the engineering roles and the detected agent tools (`.claude`/`CLAUDE.md`, `.codex`, `.cursor`; all three when none, and a `CLAUDE.md` holding only Primer's `@AGENTS.md` doesn't count). An existing install (`.agents/shield.manifest`) is left alone with a pointer to `npx @jakezneal/shield --here --update`. Forge never passes `--force`, `--update`, `--uninstall` or `--add-roles`; when shield suggests `--force`, Forge points to `npx @jakezneal/shield --here --force`. Forge refuses any symlinked folder shield would write through, top-level or on a planned path, and any non-folder where shield needs a folder (T1), before the confirm; when shield's dry run refuses, Forge checks the paths it lists and shows the symlink refusal instead of the `--force` advice (R10). shield runs last, after Primer. Needs Node 22.18; works without a `package.json`.
+- **Context**: Set shield up alongside the other tools in one place; plan in `.shield/runs/2026-12-09-forge-shield/`.
+- **Alternatives considered**: downloading from GitHub or copying shield's files into Forge; letting shield prompt with inherited stdio; a top-level-only symlink check.
+- **Consequences**: Forge parses shield's text output, so a contract test runs against the installed version and drift stops safely. Each shield release Forge wants needs a Forge release.
+- **Revisit when**: shield gains a machine-readable plan output, or its dry run checks symlinks and folder types itself.
+
 ## Template
 
 ### DD/MM/YYYY: Decision title

@@ -20,7 +20,7 @@ pnpm pack                    # unverified; runs prepack (pnpm build), then write
 
 ```sh
 # full suite:
-pnpm test                    # verified 09/12/2026; 1216 tests in 44 files (see pitfalls: flaky runClaude timeout tests)
+pnpm test                    # verified 10/12/2026; 1464 tests in 52 files (see pitfalls: flaky runClaude timeout tests)
 # single file or test:
 pnpm vitest run test/<file>.test.ts           # verified 07/12/2026
 pnpm vitest run -t "test name"                # unverified
@@ -36,7 +36,7 @@ pnpm format                  # never run it: its glob rewrites shield and agent 
 pnpm lint                    # verified 08/12/2026; oxlint --deny-warnings, 0 findings on 101 files. In agent shells (AI_AGENT or CLAUDECODE set) oxlint prints no summary: use `env -u AI_AGENT -u CLAUDECODE pnpm lint` or rely on the exit code
 pnpm lint:fix                # verified 08/12/2026 on a scratch copy; oxlint --fix
 pnpm run check               # verified 08/12/2026; Prettier --check over src, test, configs, package.json, README.md, .changeset, .github, prettier.config.mjs, oxlint.config.ts
-pnpm pack --dry-run          # verified 08/12/2026; tarball is dist/** plus CHANGELOG.md, LICENSE, package.json, README.md
+pnpm pack --dry-run          # verified 10/12/2026; tarball is dist/** plus CHANGELOG.md, LICENSE, package.json, README.md (95 files; 83 on base 0ab9560)
 ```
 
 ## Run locally
@@ -73,3 +73,8 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - In agent shells neither a non-login nor a login zsh has `node` or `pnpm` on PATH. Use `export PATH="$HOME/.local/share/fnm/node-versions/v26.13.1/installation/bin:$HOME/Library/pnpm/bin:$PATH"` (verified 09/12/2026).
 - To check a read-only code path starts no process, mock `node:child_process` by spreading the actual module and wrapping each function in `vi.fn`, as `test/tool-status.test.ts` does (verified 09/12/2026).
 - To see which files a round touched, compare ctime (`stat -f '%Sc' <file>`), not mtime: a `cp -p` restore keeps the old mtime (verified 09/12/2026).
+- Base pack list without touching the main checkout's `dist/`: `git archive <base> | tar -x -C <scratch>`, link `node_modules` from the main checkout, then `pnpm pack --dry-run` there (verified 10/12/2026).
+- Log a child process's arguments, cwd, shell, stdio and env from the built CLI with a `node --import` preload that wraps `child_process.spawn` and calls `module.syncBuiltinESMExports()` (verified 10/12/2026). In an `expect` pseudo-terminal run, export `NODE_OPTIONS="--import=file://<preload.mjs>"` (and the preload's log path) before `expect` instead.
+- Drive `addShield` with the real shield and a scripted `confirm`: `pnpm build`, then a scratch script importing `<checkout>/dist/index.mjs` (verified 10/12/2026).
+- Test a package that won't resolve with `vi.mock('node:module')` so `createRequire` returns a mocked `resolve` (`test/shield-resolve.test.ts`, verified 10/12/2026).
+- Pseudo-terminal `forge add shield`: match `◆  Which shield roles should Forge install?`, `◆  Which agent tools should shield set up?` and `◆  Set up shield?`; for design only, space, down (`\033[B`), space, Enter (verified 10/12/2026).

@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+    chmodSync,
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    symlinkSync,
+    writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +22,7 @@ import {
     snapshot,
     tempDir,
 } from './helpers/project';
+import { deepSnapshot, installedShieldVersion } from './helpers/shield';
 
 const posixOnly = test.skipIf(process.platform === 'win32');
 
@@ -147,7 +155,7 @@ describe('tool names (AC2)', () => {
 
         expect(status).toBe(1);
         expect(output).toContain(
-            'Unknown tool "nope". Available: prettier, oxlint, hola, primer.',
+            'Unknown tool "nope". Available: prettier, oxlint, hola, primer, shield.',
         );
         expect(snapshot(cwd)).toEqual(before);
         expect(calls(fake)).toEqual([]);
@@ -340,7 +348,7 @@ describe('forge add oxlint', () => {
         'oxlint@~1.97.0',
         `${shared}@^0.2.0`,
     ];
-    const replaced = `Unknown tool "eslint". Available: prettier, oxlint, hola, primer. Forge sets up oxlint instead of ESLint now.`;
+    const replaced = `Unknown tool "eslint". Available: prettier, oxlint, hola, primer, shield. Forge sets up oxlint instead of ESLint now.`;
 
     posixOnly('forge add --help lists oxlint and not eslint (AC1)', () => {
         const { status, output } = run(createProject(), ['add', '--help']);
@@ -951,8 +959,349 @@ describe('no tools named', () => {
 
         expect(status).toBe(0);
         expect(output).toContain(
-            'Tools to set up: prettier, oxlint, hola, primer. Leave out to pick from a list',
+            'Tools to set up: prettier, oxlint, hola, primer, shield. Leave out to pick from a list',
         );
         expect(output).toContain('[TOOLS]');
     });
+});
+
+describe('forge add shield', () => {
+    const next =
+        'Next: commit the new files, start a new session in your agent tool, then run /shield-init ($shield-init in Codex).';
+    const already =
+        'shield is already set up (.agents/shield.manifest exists). To update it, run: npx @jakezneal/shield --here --update';
+    const engineering = '# roles: architect developer reviewer tester';
+
+    /** The manifest header lines shield wrote (`# tools:` and `# roles:`). */
+    const manifestLines = (cwd: string): string[] =>
+        readText(cwd, '.agents/shield.manifest').split('\n');
+
+    /** A folder with only the given folders and files (no package.json). */
+    const folder = (folders: string[] = []): string => {
+        const cwd = tempDir();
+
+        for (const name of folders) {
+            mkdirSync(join(cwd, name), { recursive: true });
+        }
+
+        return cwd;
+    };
+
+    posixOnly('forge add --help lists shield (AC13)', () => {
+        const { status, output } = run(createProject(), ['add', '--help']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('prettier, oxlint, hola, primer, shield');
+    });
+
+    posixOnly(
+        'installs engineering for the tools found, with --yes (AC1)',
+        () => {
+            const cwd = folder(['.claude']);
+            const { status, output, fake } = run(cwd, [
+                'add',
+                'shield',
+                '--yes',
+            ]);
+
+            expect(status).toBe(0);
+            expect(manifestLines(cwd)).toContain('# tools: claude');
+            expect(manifestLines(cwd)).toContain(engineering);
+            expect(output).toContain(
+                `Set up shield ${installedShieldVersion} (`,
+            );
+            expect(output).toContain(next);
+            expect(calls(fake)).toEqual([]);
+        },
+    );
+
+    posixOnly(
+        'sets up all three tools in an empty folder, without package.json (AC11)',
+        () => {
+            const cwd = folder();
+            const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+            expect(status).toBe(0);
+            expect(manifestLines(cwd)).toContain(
+                '# tools: claude codex cursor',
+            );
+            expect(manifestLines(cwd)).toContain(engineering);
+            expect(output).toContain(`Set up shield ${installedShieldVersion}`);
+        },
+    );
+
+    posixOnly(
+        'leaves an existing installation alone, with and without --yes (AC5)',
+        () => {
+            const cwd = folder(['.claude']);
+
+            expect(run(cwd, ['add', 'shield', '--yes']).status).toBe(0);
+
+            const before = deepSnapshot(cwd);
+
+            for (const args of [
+                ['add', 'shield', '--yes'],
+                ['add', 'shield'],
+            ]) {
+                const { status, output } = run(cwd, args);
+
+                expect(status).toBe(0);
+                expect(output).toContain(already);
+                expect(output).not.toContain('Which shield roles');
+                expect(deepSnapshot(cwd)).toEqual(before);
+            }
+        },
+    );
+
+    posixOnly(
+        "stops with shield's message when a file is in the way (AC6)",
+        () => {
+            const cwd = folder(['.claude', '.agents']);
+
+            writeFileSync(join(cwd, '.agents/README.md'), '# Mine\n');
+
+            const before = deepSnapshot(cwd);
+            const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                'shield stopped, and nothing was changed:',
+            );
+            expect(output).toContain('.agents/README.md');
+            expect(output).not.toContain('Set up shield');
+            expect(deepSnapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly(
+        'with --force, still never passes it and says how to run shield with it (R5)',
+        () => {
+            const cwd = folder(['.claude', '.agents']);
+
+            writeFileSync(join(cwd, '.agents/README.md'), '# Mine\n');
+
+            const before = deepSnapshot(cwd);
+            const { status, output } = run(cwd, [
+                'add',
+                'shield',
+                '--yes',
+                '--force',
+            ]);
+
+            expect(status).toBe(1);
+            expect(output).toContain('.agents/README.md');
+            expect(output).toContain(
+                'Forge never passes --force to shield. To let shield back up and replace them, run: npx @jakezneal/shield --here --force',
+            );
+            expect(deepSnapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly(
+        'stops when .claude is a symlink, writing nothing anywhere (R1)',
+        () => {
+            const cwd = folder();
+            const elsewhere = tempDir();
+
+            symlinkSync(elsewhere, join(cwd, '.claude'));
+
+            const before = deepSnapshot(cwd);
+            const outside = deepSnapshot(elsewhere);
+            const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                "Forge won't set up shield through a symlink, and nothing was changed: .claude is a symlink",
+            );
+            expect(output).not.toContain('Set up shield');
+            expect(deepSnapshot(cwd)).toEqual(before);
+            expect(deepSnapshot(elsewhere)).toEqual(outside);
+        },
+    );
+
+    posixOnly(
+        'stops when .claude/skills points outside the project, writing nothing anywhere (R7)',
+        () => {
+            const cwd = folder(['.claude']);
+            const elsewhere = tempDir();
+
+            symlinkSync(elsewhere, join(cwd, '.claude/skills'));
+
+            const before = deepSnapshot(cwd);
+            const outside = deepSnapshot(elsewhere);
+            const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                "Forge won't set up shield through a symlink, and nothing was changed: .claude/skills is a symlink",
+            );
+            expect(output).not.toContain('Set up shield');
+            expect(deepSnapshot(cwd)).toEqual(before);
+            expect(deepSnapshot(elsewhere)).toEqual(outside);
+        },
+    );
+
+    posixOnly(
+        'stops when .agents/skills points at .claude/skills, writing nothing (R7)',
+        () => {
+            const cwd = folder(['.claude/skills', '.codex', '.agents']);
+
+            symlinkSync('../.claude/skills', join(cwd, '.agents/skills'));
+
+            const before = deepSnapshot(cwd);
+            const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                "Forge won't set up shield through a symlink, and nothing was changed: .agents/skills is a symlink",
+            );
+            expect(output).not.toContain('Set up shield');
+            expect(deepSnapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly('names symlinked shared and tool folders in one run (R8)', () => {
+        const cwd = folder(['elsewhere']);
+
+        symlinkSync('elsewhere', join(cwd, '.memory'));
+        symlinkSync('elsewhere', join(cwd, '.claude'));
+
+        const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            "Forge won't set up shield through a symlink, and nothing was changed: .memory and .claude are symlinks",
+        );
+    });
+
+    posixOnly(
+        "stops with the symlink refusal, not shield's --force advice, when shield refuses a file behind a symlink (R10)",
+        () => {
+            const cwd = folder(['.claude']);
+            const shared = tempDir();
+
+            mkdirSync(join(shared, 'shield'));
+            writeFileSync(join(shared, 'shield/SKILL.md'), 'different\n');
+            symlinkSync(shared, join(cwd, '.claude/skills'));
+
+            const before = deepSnapshot(cwd);
+            const outside = deepSnapshot(shared);
+            const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                "Forge won't set up shield through a symlink, and nothing was changed: .claude/skills is a symlink",
+            );
+            expect(output).not.toContain('--force');
+            expect(output).not.toContain('Set up shield');
+            expect(deepSnapshot(cwd)).toEqual(before);
+            expect(deepSnapshot(shared)).toEqual(outside);
+        },
+    );
+
+    describe('stops when shield needs a folder but finds a file (T1)', () => {
+        const cases: [string, string[], string][] = [
+            ['.codex in an otherwise empty project', [], '.codex'],
+            ['.claude', [], '.claude'],
+            ['.memory, with a .claude folder', ['.claude'], '.memory'],
+        ];
+
+        for (const [name, folders, file] of cases) {
+            posixOnly(name, () => {
+                const cwd = folder(folders);
+
+                writeFileSync(join(cwd, file), 'x\n');
+
+                const before = deepSnapshot(cwd);
+                const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+                expect(status).toBe(1);
+                expect(output).toContain(
+                    `Forge can't set up shield, and nothing was changed: ${file} should be a folder, but it isn't`,
+                );
+                expect(output).not.toContain('Set up shield');
+                expect(deepSnapshot(cwd)).toEqual(before);
+            });
+        }
+    });
+
+    posixOnly("reports shield's warnings on a run that succeeds (R3)", () => {
+        const cwd = folder(['.claude']);
+
+        writeFileSync(
+            join(cwd, 'AGENTS.md'),
+            '# Agents\n\n<!-- shield:start -->\nold\n',
+        );
+
+        const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+        expect(status).toBe(0);
+        expect(output).toContain(`Set up shield ${installedShieldVersion}`);
+        expect(output).toContain(
+            'AGENTS.md has a shield start marker but no end marker, so it was left alone. Fix the markers and rerun.',
+        );
+    });
+
+    posixOnly(
+        'without a terminal, asks for nothing and changes nothing (AC3)',
+        () => {
+            const cwd = folder(['.claude']);
+            const before = deepSnapshot(cwd);
+            const { status, output } = run(cwd, ['add', 'shield']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                'Forge needs a terminal to ask which shield roles to install. Pass --yes to install the engineering roles.',
+            );
+            expect(deepSnapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly(
+        "runs Primer first, then adds shield's section to its AGENTS.md (AC12)",
+        () => {
+            const demo = {
+                name: 'demo-lib',
+                description: 'a tiny maths library',
+                scripts: { test: 'vitest run', build: 'tsdown' },
+                devDependencies: { typescript: '^5.9.0', vitest: '^4.0.0' },
+            };
+            const fake = fakeBin();
+            const claude = fakeClaude(fake.bin);
+            const env = { FAKE_CLAUDE_LOG: claude.log, FAKE_CLAUDE_EXIT: '1' };
+            const primerOnly = createProject({ manifest: demo });
+            const cwd = createProject({ manifest: demo });
+
+            expect(
+                run(primerOnly, ['add', 'primer', '--yes'], { fake, env })
+                    .status,
+            ).toBe(0);
+
+            const { status, output } = run(
+                cwd,
+                ['add', 'shield', 'primer', '--yes'],
+                { fake, env },
+            );
+            const agents = readText(cwd, 'AGENTS.md');
+
+            expect(status).toBe(0);
+            expect(output.indexOf('Created AGENTS.md')).toBeGreaterThan(-1);
+            expect(output.indexOf('Created AGENTS.md')).toBeLessThan(
+                output.indexOf('Set up shield'),
+            );
+            expect(agents.startsWith(readText(primerOnly, 'AGENTS.md'))).toBe(
+                true,
+            );
+            expect(agents.split('<!-- shield:start')).toHaveLength(2);
+            expect(manifestLines(cwd)).toContain(
+                '# tools: claude codex cursor',
+            );
+            expect(
+                readText(cwd, 'CLAUDE.md')
+                    .split('\n')
+                    .filter((line) => line === '@AGENTS.md'),
+            ).toHaveLength(1);
+            expect(claudeCalls(claude)).toEqual([]);
+        },
+    );
 });

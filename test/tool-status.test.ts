@@ -14,6 +14,7 @@ import { addHola, isHolaSetUp } from '../src/tools/hola';
 import { addOxlint, isOxlintSetUp } from '../src/tools/oxlint';
 import { addPrettier, isPrettierSetUp } from '../src/tools/prettier';
 import { addPrimer, isPrimerSetUp } from '../src/tools/primer';
+import { addShield, isShieldInstalled } from '../src/tools/shield';
 import type { Tool, ToolStatus } from '../src/tools/types';
 import { fakeInstaller } from './helpers/installer';
 import {
@@ -120,6 +121,10 @@ describe('the registry (AC1)', () => {
             [
                 'primer',
                 'AGENTS.md, CLAUDE.md and skills with @jakezneal/primer',
+            ],
+            [
+                'shield',
+                'Agent team for Claude Code, Codex and Cursor with @jakezneal/shield',
             ],
         ]);
 
@@ -413,5 +418,62 @@ describe('primer status (AC2, AC4)', () => {
         await addPrimer({ cwd });
 
         await expect(statusOf(primer, cwd)).resolves.toEqual(setUp);
+    });
+});
+
+describe('shield status (AC15)', () => {
+    const shield = tools.shield as Tool;
+    const withManifest = (create: (path: string) => void): string => {
+        const cwd = createProject();
+
+        mkdirSync(join(cwd, '.agents'));
+        create(join(cwd, '.agents/shield.manifest'));
+
+        return cwd;
+    };
+
+    test('a project without shield starts ticked', async () => {
+        const cwd = createProject({ files: { 'AGENTS.md': '# Notes\n' } });
+
+        await expect(statusOf(shield, cwd)).resolves.toEqual(ticked);
+        expect(isShieldInstalled(cwd)).toBe(false);
+    });
+
+    test('an .agents folder without the manifest starts ticked', async () => {
+        const cwd = createProject();
+
+        mkdirSync(join(cwd, '.agents'));
+        writeFileSync(join(cwd, '.agents/README.md'), '# Notes\n');
+
+        await expect(statusOf(shield, cwd)).resolves.toEqual(ticked);
+        expect(isShieldInstalled(cwd)).toBe(false);
+    });
+
+    test.each([
+        ['a file', (path: string) => writeFileSync(path, '# shield\n')],
+        ['a folder', (path: string) => mkdirSync(path)],
+    ])('%s at the manifest path is already set up', async (_name, create) => {
+        const cwd = withManifest(create);
+
+        await expect(statusOf(shield, cwd)).resolves.toEqual(setUp);
+    });
+
+    posixOnly(
+        'a dangling symlink at the manifest path is already set up',
+        async () => {
+            const cwd = withManifest((path) => symlinkSync('missing', path));
+
+            await expect(statusOf(shield, cwd)).resolves.toEqual(setUp);
+        },
+    );
+
+    test('after forge add shield --yes it is already set up', async () => {
+        const cwd = createProject();
+
+        await expect(addShield({ cwd })).resolves.toMatchObject({
+            action: 'installed',
+        });
+
+        await expect(statusOf(shield, cwd)).resolves.toEqual(setUp);
     });
 });

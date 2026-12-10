@@ -39,3 +39,16 @@ export type {
     PrimerSettings,
     PrimerSkillOffer,
 } from './tools/primer';
+export { addShield } from './tools/shield';
+export type {
+    AddShieldOptions,
+    AddShieldResult,
+    AgentTool,
+    ChooseShieldGroups,
+    ChooseShieldTools,
+    ShieldChange,
+    ShieldGroup,
+    ShieldPlan,
+    ShieldRunner,
+    ShieldRunResult,
+} from './tools/shield';

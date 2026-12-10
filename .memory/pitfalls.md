@@ -227,6 +227,48 @@ Traps future agents and people should avoid. Newest first.
 - **How to avoid it**: Rerun the file alone before treating a failure there as a regression.
 - **How to check**: `pnpm vitest run --cache=false test/agent-claude.test.ts`.
 
+### 09/12/2026: Node won't strip types under node_modules
+
+- **Symptom**: `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` when running a `.ts` file from an installed package.
+- **Cause**: Node's TypeScript support skips `node_modules`.
+- **How to avoid it**: Publish compiled JS (why `@jakezneal/shield` ships `dist/`).
+- **How to check**: Run the same file from a plain folder and from `node_modules/<pkg>/`. Verified on Node 26.13.1.
+
+### 10/12/2026: Shield makes Primer look set up
+
+- **Symptom**: The picker shows Primer as `already set up` in a project that only has shield.
+- **Cause**: shield writes `AGENTS.md` and an `@AGENTS.md` import in `CLAUDE.md`, which is exactly what `isPrimerSetUp` checks.
+- **How to avoid it**: Run Primer before shield (registry order does this); name `primer` explicitly to add it later.
+- **How to check**: `forge add shield --yes` in a fresh folder, then open the picker.
+
+### 10/12/2026: `@jakezneal/shield` catalogue and engines shape
+
+- **Symptom**: Forge can't read shield's catalogue, or the Node minimum drifts.
+- **Cause**: 0.27.x had no `exports` and a single `catalogue` export. From 0.28.0, `@jakezneal/shield/catalogue` exports frozen named `groups` (`{ id, name, roles }`) and `roles` (`{ id, name, description, group, requires }`), and only `./catalogue` and `./package.json` are importable. `engines.node` is two-part (`>=22.18`).
+- **How to avoid it**: Keep `readShieldCatalogue` and `SHIELD_MIN_NODE` in step with the pinned version; `test/shield-contract.test.ts` normalises the range and pins the shape.
+- **How to check**: `pnpm vitest run test/shield-contract.test.ts`.
+
+### 10/12/2026: shield writes through symlinked folders
+
+- **Symptom**: shield's files appear outside the project.
+- **Cause**: `@jakezneal/shield` 0.28.0 follows symlinked folders at any depth (`.claude`, `.claude/skills`, `.agents/skills -> ../.claude/skills`), and its dry run doesn't mention them. With `.agents/skills -> ../.claude/skills` it also backs up and replaces its own files without `--force`. Installing without `--force`, it never writes through a symlinked file (it refuses a clashing or dangling link and leaves identical or starter files alone), but `--update` writes through a linked file it recorded as its own.
+- **How to avoid it**: Forge refuses before the dry run (`.agents`, `.memory`, `.skills` and the tools' folders, `symlinkedFolders`), after it (every existing folder on each planned path, `symlinkedFoldersOnPaths` in `src/tools/shield/detect.ts`), and when shield's dry run refuses (the paths shield lists in its stderr, read by `refusedPaths` in `run.ts`), so its `--force` advice is never shown for a path behind a listed link. Open gaps (10/12/2026): no re-check after the confirm (R9); planned paths outside the project are skipped, not refused (R11); when shield refuses on one path, a link or file elsewhere isn't checked, and the `npx @jakezneal/shield --here --force` Forge suggests runs outside Forge's guard (R14).
+- **How to check**: A scratch project with `.claude/skills -> ../outside`, then `forge add shield --yes` must exit 1 with `outside/` empty.
+
+### 10/12/2026: shield warns on stderr and still exits 0
+
+- **Symptom**: Forge reports success, but part of shield's setup is missing.
+- **Cause**: shield prints `warning:` lines (unmatched section markers, an unreadable `AGENTS.md` or `CLAUDE.md`, roles in `.memory/workflow.md`, rows in `.skills/tools.md`) with exit 0.
+- **How to avoid it**: Read them with `shieldWarnings`; Forge shows them as `Note:` plan lines and as `warn` messages after the run.
+- **How to check**: An `AGENTS.md` with `<!-- shield:start` and no end marker.
+
+### 10/12/2026: shield's dry run misses a file where it expects a folder
+
+- **Symptom**: `forge add shield` passes the plan, then fails part-way with `ENOTDIR` or `EEXIST`, leaving shield files with no `.agents/shield.manifest`; the next run refuses on shield's own unmanaged files.
+- **Cause**: shield 0.28.0's `--dry-run` doesn't check that `.claude`, `.codex`, `.memory` or `.skills` is a folder. Forge guards it from 10/12/2026 (T1).
+- **How to avoid it**: Forge refuses, with nothing changed, when `.agents`, `.memory`, `.skills`, a chosen tool's folder (`nonFolders`) or any part before the last of a planned path (`nonFoldersOnPaths`, after the dry run) exists but isn't a folder. Exception (R13, open): `.agents` as a file makes `isShieldInstalled` report installed (`lstat` gives ENOTDIR), so Forge says "already set up" and the suggested `--update` fails with "shield isn't installed". Still worth reporting to shield so its dry run checks folder types.
+- **How to check**: `echo x > .codex`, then `forge add shield --yes` in an empty folder must exit 1 naming `.codex`, with only `.codex` left.
+
 ## Template
 
 ### DD/MM/YYYY: Pitfall title

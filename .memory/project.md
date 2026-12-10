@@ -4,7 +4,7 @@
 
 `forge` is a CLI and library that sets up the maintainer's frequently used tools and configs in any codebase, such as agent instructions (AGENTS.md), skills and tool configuration. It is published to npm as a public scoped package with a `forge` binary. Its users are the maintainer and anyone who installs the package to scaffold their own projects.
 
-Status (09/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier plugin multi-select, oxlint (replacing ESLint), Forge's own tooling, Primer 0.3.0 with skills and the all-in-one picker are built. `forge add shield` is planned (`.shield/runs/2026-12-09-forge-shield/`) and waits for `@jakezneal/shield` on npm. Next after that: agent merging of hand-written configs.
+Status (10/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier plugin multi-select, oxlint (replacing ESLint), Forge's own tooling, Primer 0.3.0 with skills, the all-in-one picker and `forge add shield` (shield 0.28.0) are built. Next: agent merging of hand-written configs.
 
 ## Stack
 
@@ -37,7 +37,7 @@ The intended architecture, based on `package.json`. None of these files exist ye
 - `prettier.config.mjs`: Forge's own Prettier config (shared config plus the packagejson and sort-imports plugins)
 - `oxlint.config.ts`: Forge's own oxlint config
 - `src/project/`: shared helpers for target projects (package.json read/write, package-manager detection, safe file writes, install runner)
-- `src/tools/`: the tool registry (`src/tools/index.ts`; its order is the run order); one folder per tool (`src/tools/prettier/`, `src/tools/oxlint/`, `src/tools/hola/`, `src/tools/primer/`)
+- `src/tools/`: the tool registry (`src/tools/index.ts`; its order is the run order); one folder per tool (`src/tools/prettier/`, `src/tools/oxlint/`, `src/tools/hola/`, `src/tools/primer/`, `src/tools/shield/`)
 - `src/project/version.ts`, `src/project/scripts.ts`: shared version-range and npm-script helpers
 - `src/commands/add.ts`: the `forge add [tool...]` command
 - `src/commands/pick.ts`: the all-in-one picker (`pickTools`), used when no tools are named
@@ -46,6 +46,7 @@ The intended architecture, based on `package.json`. None of these files exist ye
 - `src/tools/primer/`: the Primer tool (Primer 0.3.0 rendered in a temp folder with stand-in files and a detection check; `skills.ts` writes chosen skills into `.claude/skills/<name>/`; context gathered by Claude Code or questions; AGENTS.md merge with diff and lost-lines review)
 - `src/tools/prettier/plugins.ts`, `ask.ts`: the Prettier plugin offer (packagejson, sort-imports), mention detection, pick, and the multi-select
 - `src/tools/hola/`: the Hola tool: config detection over Hola's 40 c12 lookup paths (`detect.ts`), Forge-asked questions (`ask.ts`), path and prefix validation (`settings.ts`), exclusive-create `.hola.config.js` (`render.ts`)
+- `src/tools/shield/`: the shield tool: resolves and spawns `@jakezneal/shield`'s bin (`run.ts`), reads its catalogue, parses its `--dry-run` output into a plan (`plan.ts`), detects agent tools and symlinked folders (`detect.ts`); `test/shield-contract.test.ts` runs against the installed package
 - `test/`: Vitest tests on temporary fixture projects; `test/helpers/project.ts` is the fixture helper
 - `vitest.config.ts`: includes `test/**/*.test.ts`
 - `pnpm-workspace.yaml`: pnpm settings, including `minimumReleaseAgeExclude`
