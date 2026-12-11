@@ -89,6 +89,7 @@ Durable project decisions and why they were made. Newest first.
 - **Alternatives considered**: organize-imports for TypeScript only with a TS 7 note; offering both sorters; plugin-oxc.
 - **Consequences**: Forge's own `prettier.config.mjs` matches (switched 08/12/2026). Changesets 3 formats release changes with the project's own Prettier, so Version Packages pull requests follow it.
 - **Revisit when**: organize-imports supports TypeScript 7, or the shared Prettier config gains plugins.
+- **Update (11/12/2026)**: `prettier-plugin-tailwindcss` is offered, ticked and last, only when the root `package.json` declares `tailwindcss`, any `@tailwindcss/*`, `@nuxtjs/tailwindcss` or the plugin itself; otherwise it is hidden (user's choice over "always offer, tick when detected", which would need `--yes` to add only ticked plugins). It is always listed last in the `plugins` Forge writes or suggests, including when migrating a config that listed it earlier, and the manual snippet adds "Keep prettier-plugin-tailwindcss last in plugins." `tailwindStylesheet` / `tailwindConfig` aren't set. Known limit (accepted): a migrated list containing `prettier-plugin-merge`, which must itself come last, is still reordered with Tailwind last.
 
 ### 08/12/2026: How `forge add oxlint` behaves
 

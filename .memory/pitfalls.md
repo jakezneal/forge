@@ -2,6 +2,20 @@
 
 Traps future agents and people should avoid. Newest first.
 
+### 11/12/2026: A fake pnpm is bypassed by fnm's own pnpm
+
+- **Symptom**: A manual check with a fake `pnpm` really installs packages, and the fake's log stays empty.
+- **Cause**: The fnm Node folder (`~/.local/share/fnm/node-versions/v26.13.1/installation/bin`) contains its own `pnpm`; if it comes first on `PATH`, the real one runs. A fake also never updates `package.json`.
+- **How to avoid it**: Put the fake's folder before the fnm folder on `PATH`. For second-run checks, add the "installed" packages to `package.json` by hand.
+- **How to check**: `command -v pnpm` prints the fake's path.
+
+### 11/12/2026: prettier-plugin-tailwindcss falls back to its bundled Tailwind
+
+- **Symptom**: Classes sort with default ordering, ignoring the project's theme (likely with `@nuxtjs/tailwindcss` under pnpm, unverified).
+- **Cause**: The plugin resolves `tailwindcss` from the formatted file's folder; failing that it uses its bundled v3 (when a `tailwind.config.*` is found further up) or v4 with the default theme. Checked by reading the 0.8.1 bundle, not by installing.
+- **How to avoid it**: Not a Forge failure; set `tailwindStylesheet` / `tailwindConfig` if sorting looks wrong.
+- **How to check**: `getTailwindConfig` and `resolveTailwindPath` in the tarball's `dist/sorter-*.mjs`.
+
 ### 07/12/2026: Shared ESLint configs need fixed version ranges (historical: the ESLint tool was removed 08/12/2026)
 
 - **Symptom**: `forge add eslint` produces a config that won't load.

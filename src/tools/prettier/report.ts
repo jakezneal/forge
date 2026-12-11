@@ -2,6 +2,7 @@ import type { ToolMessage } from '../types';
 import { IGNORE_FILE } from './ignore';
 import type { AddPrettierResult } from './index';
 import type { PrettierPlan } from './plan';
+import { TAILWIND } from './plugins';
 import { CONFIG_FILE, SHARED_CONFIG } from './render';
 
 const PACKAGE_SOURCE = 'package.json';
@@ -126,7 +127,16 @@ const configMessages = (result: AddPrettierResult): ToolMessage[] => {
                     ? `Found more than one Prettier config (${config.sources.join(', ')}), so Forge left them alone. Keep one and add this to it:`
                     : `${source === PACKAGE_SOURCE ? 'The prettier key in package.json' : source} is hand-written, so Forge left it alone. Add this to it:`;
 
-            return [{ level: 'warn', text: `${intro}\n\n${config.snippet}` }];
+            const keepLast = result.plugins.includes(TAILWIND)
+                ? `\n\nKeep ${TAILWIND} last in plugins.`
+                : '';
+
+            return [
+                {
+                    level: 'warn',
+                    text: `${intro}\n\n${config.snippet}${keepLast}`,
+                },
+            ];
         }
         case 'declined':
             return [];

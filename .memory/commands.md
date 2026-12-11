@@ -20,7 +20,7 @@ pnpm pack                    # unverified; runs prepack (pnpm build), then write
 
 ```sh
 # full suite:
-pnpm test                    # verified 10/12/2026; 1464 tests in 52 files (see pitfalls: flaky runClaude timeout tests)
+pnpm test                    # verified 11/12/2026; 1503 tests in 52 files (see pitfalls: flaky runClaude timeout tests)
 # single file or test:
 pnpm vitest run test/<file>.test.ts           # verified 07/12/2026
 pnpm vitest run -t "test name"                # unverified
@@ -49,7 +49,7 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 
 ## Notes
 
-- Run the CLI from source against a scratch project without writing jiti's cache (verified 07/12/2026): from the scratch project, `env -u NODE_ENV -u TEST NO_COLOR=1 JITI_FS_CACHE=false node /Users/jake/Code/personal/forge/node_modules/jiti/lib/jiti-cli.mjs /Users/jake/Code/personal/forge/src/cli.ts add prettier --yes`. Put any fake package manager first on `PATH`.
+- Run the CLI from source against a scratch project without writing jiti's cache (verified 07/12/2026): from the scratch project, `env -u NODE_ENV -u TEST NO_COLOR=1 JITI_FS_CACHE=false node /Users/jake/Code/personal/forge/node_modules/jiti/lib/jiti-cli.mjs /Users/jake/Code/personal/forge/src/cli.ts add prettier --yes`. Put any fake package manager first on `PATH`, before the fnm Node folder, which has its own `pnpm` (verified 11/12/2026).
 - `pnpm typecheck` and `pnpm exec prettier --check <paths>` write nothing to the working tree.
 - Run the built CLI with a fake package manager: put a script named `pnpm` first on `PATH` that appends `$*` to a log and exits 0, then run `env -u NODE_ENV -u TEST NO_COLOR=1 node /Users/jake/Code/personal/forge/dist/cli.mjs add eslint --yes` from a fixture with a `pnpm-lock.yaml`. Verified 07/12/2026.
 - Drive Hola's five questions plus the confirm in a pseudo-terminal: pipe `sleep 3; \r; sleep 1.5; \r; sleep 1.5; \r; sleep 1.5; <path>\r; sleep 1.5; <prefix>\r; sleep 2; \r` into `script -q /dev/null sh -c 'stty cols 160 rows 50; env -u NODE_ENV -u TEST NO_COLOR=1 node /Users/jake/Code/personal/forge/dist/cli.mjs add hola'`. Verified 08/12/2026.
@@ -62,6 +62,7 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - In zsh, an empty unquoted variable is dropped from a command's arguments; run expect harnesses under bash with quoted arguments (a misfire once wrote into `dist/cli.mjs`; rebuild if one does).
 - A read-only focused test run: `./node_modules/.bin/vitest run --cache=false --fsModuleCache=false <files>` writes no Vitest cache, though it still creates and removes a temporary file in the gitignored `node_modules/.vite-temp`. Verified 08/12/2026.
 - `/usr/bin/expect` drives clack prompts more reliably than piped sleeps: `set stty_init "cols 160 rows 60"`, `spawn`, match the active glyph (`◆  <message>`; matching the message text alone also matches the submitted `◇` line and sends extra keys, re-checked 09/12/2026), and use `log_file -a` to capture output. Run harness loops under bash (zsh doesn't word-split `$var`). Verified 08/12/2026.
+- To drive `forge add prettier` under `expect`: match `◆  Which Prettier plugins should Forge add?` then `◆  Set up Prettier?`; down is `\033[B`, space toggles, Enter submits. Verified 11/12/2026.
 - To signal Forge's own process in a pty run, start it with `node --import file://<preload.mjs>` where the preload writes `process.pid` to a file. Verified 08/12/2026.
 - In agent shells `grep` may be a function running Claude Code's bundled ugrep; use `command grep` or a Node scan for byte checks (BOMs, control characters).
 - Drive a clack confirm in a pseudo-terminal by piping keys with delays: `(sleep 4; printf '\r'; sleep 40) | script -q /dev/null sh -c 'stty cols 140 rows 50; <cmd>'` (`n` declines). Verified 07/12/2026.

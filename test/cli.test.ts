@@ -239,6 +239,29 @@ describe('forge add prettier --yes', () => {
         expect(output).toContain('Created prettier.config.mjs');
     });
 
+    posixOnly('adds the Tailwind plugin last in a Tailwind project', () => {
+        const cwd = createProject({
+            manifest: { devDependencies: { tailwindcss: '^4' } },
+        });
+        const { status, fake } = run(cwd, ['add', 'prettier', '--yes']);
+
+        expect(status).toBe(0);
+        expect(calls(fake)).toEqual([
+            [
+                'add',
+                '--save-dev',
+                'prettier',
+                '@jakezneal/prettier-config',
+                'prettier-plugin-packagejson',
+                '@ianvs/prettier-plugin-sort-imports',
+                'prettier-plugin-tailwindcss',
+            ],
+        ]);
+        expect(readText(cwd, 'prettier.config.mjs')).toContain(
+            "        'prettier-plugin-tailwindcss',\n    ],\n",
+        );
+    });
+
     posixOnly('appends to an existing .prettierignore (AC9)', () => {
         const cwd = createProject({
             files: { '.prettierignore': 'yarn.lock\nbun.lock\nbun.lockb\n' },

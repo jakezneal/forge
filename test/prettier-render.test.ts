@@ -182,6 +182,10 @@ export default config;
         ['with packagejson only', [packagejson]],
         ['with sort-imports only', [sortImports]],
         ['with both plugins', [packagejson, sortImports]],
+        [
+            'with all three plugins (AC10)',
+            [packagejson, sortImports, 'prettier-plugin-tailwindcss'],
+        ],
     ])(
         'is stable under Prettier with the shared config, %s',
         async (_label, plugins) => {

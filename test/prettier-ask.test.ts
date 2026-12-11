@@ -12,6 +12,7 @@ afterEach(() => {
 
 const packagejson = 'prettier-plugin-packagejson';
 const sortImports = '@ianvs/prettier-plugin-sort-imports';
+const tailwind = 'prettier-plugin-tailwindcss';
 const withoutTerminal =
     'Forge needs a terminal to confirm changes. Pass --yes to apply them without asking.';
 
@@ -67,6 +68,58 @@ describe('askPlugins (AC1, AC6, AC10)', () => {
                         hint: 'sorts imports, keeps unused ones, already installed',
                     },
                 ],
+            }),
+        );
+    });
+
+    test('asks with the Tailwind plugin ticked and last (AC4)', async () => {
+        vi.mocked(multiselect).mockResolvedValue([]);
+
+        await askPlugins([
+            { name: packagejson, installed: false },
+            { name: sortImports, installed: false },
+            { name: tailwind, installed: false },
+        ]);
+
+        expect(multiselect).toHaveBeenCalledWith(
+            expect.objectContaining({
+                options: [
+                    {
+                        value: packagejson,
+                        label: packagejson,
+                        hint: 'sorts package.json keys',
+                    },
+                    {
+                        value: sortImports,
+                        label: sortImports,
+                        hint: 'sorts imports, keeps unused ones',
+                    },
+                    {
+                        value: tailwind,
+                        label: tailwind,
+                        hint: 'sorts Tailwind CSS classes',
+                    },
+                ],
+                initialValues: [packagejson, sortImports, tailwind],
+            }),
+        );
+    });
+
+    test('says when the Tailwind plugin is already installed (AC4)', async () => {
+        vi.mocked(multiselect).mockResolvedValue([]);
+
+        await askPlugins([{ name: tailwind, installed: true }]);
+
+        expect(multiselect).toHaveBeenCalledWith(
+            expect.objectContaining({
+                options: [
+                    {
+                        value: tailwind,
+                        label: tailwind,
+                        hint: 'sorts Tailwind CSS classes, already installed',
+                    },
+                ],
+                initialValues: [tailwind],
             }),
         );
     });

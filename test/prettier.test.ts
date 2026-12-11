@@ -35,11 +35,20 @@ const shared = '@jakezneal/prettier-config';
 const organizeImports = 'prettier-plugin-organize-imports';
 const packagejson = 'prettier-plugin-packagejson';
 const sortImports = '@ianvs/prettier-plugin-sort-imports';
+const tailwind = 'prettier-plugin-tailwindcss';
 const both = [packagejson, sortImports];
+const all = [...both, tailwind];
 /** The `plugins` block Forge writes with both plugins. */
 const bothPlugins = `    plugins: [
         '${packagejson}',
         '${sortImports}',
+    ],
+`;
+/** The `plugins` block Forge writes with all three plugins. */
+const allPlugins = `    plugins: [
+        '${packagejson}',
+        '${sortImports}',
+        '${tailwind}',
     ],
 `;
 const lockfileBlock =
@@ -310,6 +319,139 @@ describe('the plugin choice (AC3, AC4, AC11, AC13)', () => {
         expect(confirm).not.toHaveBeenCalled();
         expect(installer.calls).toEqual([]);
         expect(snapshot(cwd)).toEqual(before);
+    });
+});
+
+describe('Tailwind (AC2, AC5, AC6, AC7)', () => {
+    const withTailwind = { devDependencies: { tailwindcss: '^4' } };
+
+    test('adds the Tailwind plugin last without a chooser (AC5, AC7)', async () => {
+        const cwd = createProject({ manifest: withTailwind });
+        const { installer, result } = run(cwd);
+
+        await expect(result).resolves.toMatchObject({
+            installed: ['prettier', shared, ...all],
+            plugins: all,
+        });
+        expect(installer.calls[0]?.command.args).toEqual([
+            'add',
+            '--save-dev',
+            'prettier',
+            shared,
+            ...all,
+        ]);
+        expect(readText(cwd, 'prettier.config.mjs')).toBe(
+            configText(allPlugins),
+        );
+    });
+
+    test('offers the Tailwind plugin last to the chooser (AC2)', async () => {
+        const cwd = createProject({ manifest: withTailwind });
+        const choosePlugins = vi.fn(() => all);
+
+        await run(cwd, { choosePlugins }).result;
+
+        expect(choosePlugins).toHaveBeenCalledWith([
+            { name: packagejson, installed: false },
+            { name: sortImports, installed: false },
+            { name: tailwind, installed: false },
+        ]);
+    });
+
+    test('an unticked Tailwind plugin is neither installed nor configured (AC6)', async () => {
+        const cwd = createProject({ manifest: withTailwind });
+        const { installer, result } = run(cwd, {
+            choosePlugins: () => [packagejson],
+        });
+
+        await expect(result).resolves.toMatchObject({
+            plugins: [packagejson],
+        });
+        expect(installer.calls[0]?.command.args).toEqual([
+            'add',
+            '--save-dev',
+            'prettier',
+            shared,
+            packagejson,
+        ]);
+        expect(readText(cwd, 'prettier.config.mjs')).toBe(
+            configText(`    plugins: ['${packagejson}'],\n`),
+        );
+    });
+
+    test('leaves an unticked declared Tailwind plugin in package.json (AC6)', async () => {
+        const manifest = {
+            name: 'fixture',
+            devDependencies: {
+                prettier: '^3.0.0',
+                [shared]: '^0.3.0',
+                tailwindcss: '^4',
+                [tailwind]: '^0.8.1',
+            },
+        };
+        const cwd = createProject({ manifest });
+        const choosePlugins = vi.fn(() => both);
+        const { result } = run(cwd, { choosePlugins });
+
+        await expect(result).resolves.toMatchObject({ plugins: both });
+        expect(choosePlugins).toHaveBeenCalledWith([
+            { name: packagejson, installed: false },
+            { name: sortImports, installed: false },
+            { name: tailwind, installed: true },
+        ]);
+        expect(readJson(cwd, 'package.json').devDependencies).toMatchObject(
+            manifest.devDependencies,
+        );
+        expect(readText(cwd, 'prettier.config.mjs')).not.toContain(tailwind);
+    });
+
+    test('moves a migrated Tailwind plugin to the end (AC7)', async () => {
+        const cwd = createProject({
+            manifest: withTailwind,
+            files: {
+                '.prettierrc.json': JSON.stringify({
+                    plugins: [tailwind, 'prettier-plugin-svelte'],
+                }),
+            },
+        });
+        const choosePlugins = vi.fn(() => both);
+
+        await expect(
+            run(cwd, { force: true, choosePlugins }).result,
+        ).resolves.toMatchObject({
+            config: { action: 'migrated' },
+            plugins: [...both, 'prettier-plugin-svelte', tailwind],
+        });
+        expect(choosePlugins).toHaveBeenCalledWith([
+            { name: packagejson, installed: false },
+            { name: sortImports, installed: false },
+        ]);
+        expect(readText(cwd, 'prettier.config.mjs')).toContain(`    plugins: [
+        '${packagejson}',
+        '${sortImports}',
+        'prettier-plugin-svelte',
+        '${tailwind}',
+    ],
+`);
+    });
+
+    test('a hand-written config gets the Tailwind plugin last in its snippet (AC7)', async () => {
+        const existing = 'export default { semi: false };\n';
+        const cwd = createProject({
+            manifest: withTailwind,
+            files: { 'prettier.config.js': existing },
+        });
+        const { result } = run(cwd);
+
+        await expect(result).resolves.toMatchObject({
+            installed: ['prettier', shared, ...all],
+            config: {
+                action: 'manual',
+                snippet: `import sharedConfig from '${shared}';\n\n...sharedConfig,\nplugins: ['${packagejson}', '${sortImports}', '${tailwind}'],`,
+            },
+            plugins: all,
+        });
+        expect(readText(cwd, 'prettier.config.js')).toBe(existing);
     });
 });
 
@@ -831,6 +973,16 @@ describe('a second run (AC8, AC14)', () => {
         ['a project with both plugins chosen', {}, both],
         ['a project with no plugins chosen', {}, []],
         ['a project with packagejson chosen', {}, [packagejson]],
+        [
+            'a Tailwind project (AC9)',
+            { devDependencies: { tailwindcss: '^4' } },
+            undefined,
+        ],
+        [
+            'a Tailwind project with the Tailwind plugin unticked (AC9)',
+            { devDependencies: { tailwindcss: '^4' } },
+            both,
+        ],
     ])('changes nothing in %s', async (_label, manifest, answer) => {
         const cwd = createProject({ manifest });
 
