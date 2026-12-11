@@ -68,4 +68,4 @@ Changes here get the most careful treatment: when shield plans them, the heavies
 - Code: ESM only. Strict TypeScript with `noUncheckedIndexedAccess` and `verbatimModuleSyntax` (use `import type` for type-only imports). 4-space indentation in JSON. Prettier formats `ts`, `md` and `json`, and organises imports.
 - Prompts: use the `cli-kit` wrappers rather than `@clack/prompts` directly, so cancellation and a missing terminal are handled consistently.
 - Branch names: `shield/<slug>` for shield runs.
-- Commit messages: Conventional Commits (`feat:`, `fix:`, `chore:` and so on)
+- Commit messages: Conventional Commits combined with gitmoji, subject in the past tense: `<gitmoji> <type>(<scope>): <past-tense summary>`. The scope is optional. Use the Unicode emoji, not the `:shortcode:`.
