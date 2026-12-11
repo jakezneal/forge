@@ -2,6 +2,7 @@ import { multiselect } from '@jakezneal/cli-kit';
 import {
     PACKAGEJSON,
     SORT_IMPORTS,
+    TAILWIND,
     type PrettierPluginName,
     type PrettierPluginOffer,
 } from './plugins';
@@ -14,6 +15,7 @@ const WITHOUT_TERMINAL =
 const HINTS: Record<PrettierPluginName, string> = {
     [PACKAGEJSON]: 'sorts package.json keys',
     [SORT_IMPORTS]: 'sorts imports, keeps unused ones',
+    [TAILWIND]: 'sorts Tailwind CSS classes',
 };
 
 /**

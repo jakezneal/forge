@@ -11,6 +11,7 @@ import { assertManifestWritable, planScripts } from '../../project/scripts';
 import { detectConfig, type ManualReason } from './detect';
 import { inspectIgnore, type Lockfile } from './ignore';
 import {
+    lastTailwind,
     mentionedPlugins,
     offerPlugins,
     pickPlugins,
@@ -226,7 +227,7 @@ export const planPrettier = async (
     const plugins =
         config.kind === 'already'
             ? []
-            : unique([...addedPlugins, ...existingPlugins]);
+            : lastTailwind(unique([...addedPlugins, ...existingPlugins]));
     const packages = [...basePackages, ...addedPlugins.filter(undeclared)];
 
     return {

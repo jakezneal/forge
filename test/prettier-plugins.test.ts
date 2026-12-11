@@ -3,11 +3,14 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
     IMPORT_SORTERS,
+    lastTailwind,
     mentionedPlugins,
     offerPlugins,
     PACKAGEJSON,
     pickPlugins,
     SORT_IMPORTS,
+    TAILWIND,
+    usesTailwind,
     type PrettierPluginOffer,
 } from '../src/tools/prettier/plugins';
 import { cleanupProjects, createProject } from './helpers/project';
@@ -22,9 +25,10 @@ const both: PrettierPluginOffer[] = [
 ];
 
 describe('the plugin names', () => {
-    test('are the two offered plugins and the four import sorters', () => {
+    test('are the three offered plugins and the four import sorters', () => {
         expect(PACKAGEJSON).toBe('prettier-plugin-packagejson');
         expect(SORT_IMPORTS).toBe('@ianvs/prettier-plugin-sort-imports');
+        expect(TAILWIND).toBe('prettier-plugin-tailwindcss');
         expect(IMPORT_SORTERS).toEqual([
             organizeImports,
             '@trivago/prettier-plugin-sort-imports',
@@ -89,6 +93,92 @@ describe('offerPlugins (AC2, AC6, AC7)', () => {
                 present: [],
             }),
         ).toEqual(both);
+    });
+});
+
+describe('offerPlugins and Tailwind (AC1, AC2, AC3)', () => {
+    test.each([
+        'tailwindcss',
+        '@tailwindcss/vite',
+        '@tailwindcss/postcss',
+        '@tailwindcss/cli',
+        '@nuxtjs/tailwindcss',
+    ])('offers the Tailwind plugin last when %s is declared', (name) => {
+        expect(
+            offerPlugins({ dependencies: { [name]: '^4' }, present: [] }),
+        ).toEqual([...both, { name: TAILWIND, installed: false }]);
+    });
+
+    test('offers a declared Tailwind plugin without Tailwind, as installed', () => {
+        expect(
+            offerPlugins({
+                dependencies: { [TAILWIND]: '^0.8.1' },
+                present: [],
+            }),
+        ).toEqual([...both, { name: TAILWIND, installed: true }]);
+    });
+
+    test("doesn't offer the Tailwind plugin when it is present", () => {
+        expect(
+            offerPlugins({
+                dependencies: { tailwindcss: '^4' },
+                present: [TAILWIND],
+            }),
+        ).toEqual(both);
+    });
+
+    test('offers only the Tailwind plugin when the others are present', () => {
+        expect(
+            offerPlugins({
+                dependencies: { tailwindcss: '^4' },
+                present: [PACKAGEJSON, SORT_IMPORTS],
+            }),
+        ).toEqual([{ name: TAILWIND, installed: false }]);
+    });
+
+    test.each([
+        ['tailwind', { tailwind: '^1' }],
+        ['tailwindcss-animate', { 'tailwindcss-animate': '^1' }],
+        ['@tailwindcssx/vite', { '@tailwindcssx/vite': '^1' }],
+    ])("doesn't count %s as Tailwind", (_label, dependencies) => {
+        expect(offerPlugins({ dependencies, present: [] })).toEqual(both);
+    });
+});
+
+describe('usesTailwind (AC1)', () => {
+    test.each([
+        [{ tailwindcss: '^4' }, true],
+        [{ '@tailwindcss/vite': '^4' }, true],
+        [{ '@nuxtjs/tailwindcss': '^6' }, true],
+        [{ [TAILWIND]: '^0.8.1' }, false],
+        [{ typescript: '^5' }, false],
+        [{}, false],
+    ])('%o gives %s', (dependencies, expected) => {
+        expect(usesTailwind(dependencies)).toBe(expected);
+    });
+});
+
+describe('lastTailwind (AC7)', () => {
+    test.each([
+        ['first', [TAILWIND, 'a', 'b'], ['a', 'b', TAILWIND]],
+        ['in the middle', ['a', TAILWIND, 'b'], ['a', 'b', TAILWIND]],
+        ['already last', ['a', 'b', TAILWIND], ['a', 'b', TAILWIND]],
+        ['missing', ['b', 'a'], ['b', 'a']],
+        ['the only entry', [TAILWIND], [TAILWIND]],
+        ['in an empty list', [], []],
+    ])(
+        'moves the Tailwind plugin to the end when it is %s',
+        (_label, plugins, expected) => {
+            expect(lastTailwind(plugins)).toEqual(expected);
+        },
+    );
+
+    test("doesn't change the list it is given", () => {
+        const plugins = [TAILWIND, 'a'];
+
+        lastTailwind(plugins);
+
+        expect(plugins).toEqual([TAILWIND, 'a']);
     });
 });
 
@@ -160,6 +250,18 @@ describe('mentionedPlugins (AC9)', () => {
         symlinkSync(join(cwd, 'real.js'), join(cwd, 'prettier.config.js'));
 
         expect(mentionedPlugins(cwd, ['prettier.config.js'], {})).toEqual([]);
+    });
+
+    test('finds the Tailwind plugin in a hand-written config (AC3)', () => {
+        const cwd = createProject({
+            files: {
+                'prettier.config.js': `export default { plugins: ['${TAILWIND}'] };\n`,
+            },
+        });
+
+        expect(mentionedPlugins(cwd, ['prettier.config.js'], {})).toEqual([
+            TAILWIND,
+        ]);
     });
 
     test('finds nothing in a config without plugins', () => {

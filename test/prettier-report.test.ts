@@ -308,6 +308,42 @@ describe('reportResult', () => {
         });
     });
 
+    test('says to keep the Tailwind plugin last when the snippet has it (AC8)', () => {
+        expect(
+            reportResult({
+                ...base,
+                config: {
+                    action: 'manual',
+                    sources: ['prettier.config.js'],
+                    reason: 'handWritten',
+                    snippet: 'SNIPPET',
+                },
+                plugins: [packagejson, 'prettier-plugin-tailwindcss'],
+            }),
+        ).toContainEqual({
+            level: 'warn',
+            text: 'prettier.config.js is hand-written, so Forge left it alone. Add this to it:\n\nSNIPPET\n\nKeep prettier-plugin-tailwindcss last in plugins.',
+        });
+    });
+
+    test("doesn't mention the Tailwind plugin when the snippet hasn't got it (AC8)", () => {
+        expect(
+            reportResult({
+                ...base,
+                config: {
+                    action: 'manual',
+                    sources: ['package.json', '.prettierrc'],
+                    reason: 'multiple',
+                    snippet: 'SNIPPET',
+                },
+                plugins: [packagejson, sortImports],
+            }),
+        ).toContainEqual({
+            level: 'warn',
+            text: 'Found more than one Prettier config (package.json, .prettierrc), so Forge left them alone. Keep one and add this to it:\n\nSNIPPET',
+        });
+    });
+
     test('names every source when there is more than one', () => {
         expect(
             reportResult({

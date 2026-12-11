@@ -6,6 +6,8 @@ import { PACKAGE_SOURCE } from './detect';
 
 export const PACKAGEJSON = 'prettier-plugin-packagejson';
 export const SORT_IMPORTS = '@ianvs/prettier-plugin-sort-imports';
+/** Must be the last entry in `plugins`. */
+export const TAILWIND = 'prettier-plugin-tailwindcss';
 
 /** Plugins that sort imports. Only one should run, so any of them blocks sort-imports. */
 export const IMPORT_SORTERS = [
@@ -15,7 +17,8 @@ export const IMPORT_SORTERS = [
     SORT_IMPORTS,
 ] as const;
 
-export type PrettierPluginName = typeof PACKAGEJSON | typeof SORT_IMPORTS;
+export type PrettierPluginName =
+    typeof PACKAGEJSON | typeof SORT_IMPORTS | typeof TAILWIND;
 
 export interface PrettierPluginOffer {
     name: PrettierPluginName;
@@ -28,7 +31,19 @@ export type PrettierPluginChooser = (
     offer: PrettierPluginOffer[],
 ) => string[] | Promise<string[]>;
 
-const KNOWN = [PACKAGEJSON, ...IMPORT_SORTERS];
+const KNOWN = [PACKAGEJSON, ...IMPORT_SORTERS, TAILWIND];
+
+/**
+ * True when `dependencies` declares Tailwind CSS: `tailwindcss`, any
+ * `@tailwindcss/*` package or `@nuxtjs/tailwindcss`.
+ */
+export const usesTailwind = (dependencies: Record<string, unknown>): boolean =>
+    Object.keys(dependencies).some(
+        (name) =>
+            name === 'tailwindcss' ||
+            name.startsWith('@tailwindcss/') ||
+            name === '@nuxtjs/tailwindcss',
+    );
 
 /**
  * The known plugin names that appear in a hand-written config's sources.
@@ -65,7 +80,8 @@ export const mentionedPlugins = (
 /**
  * The plugins to offer, in order. `present` is what the config already lists
  * or mentions: a plugin already there isn't offered, and neither is
- * sort-imports when any import sorter is there.
+ * sort-imports when any import sorter is there. The Tailwind plugin is
+ * offered last, and only when Tailwind or the plugin itself is declared.
  */
 export const offerPlugins = ({
     dependencies,
@@ -84,11 +100,27 @@ export const offerPlugins = ({
         names.push(SORT_IMPORTS);
     }
 
+    if (
+        !present.includes(TAILWIND) &&
+        (usesTailwind(dependencies) || Object.hasOwn(dependencies, TAILWIND))
+    ) {
+        names.push(TAILWIND);
+    }
+
     return names.map((name) => ({
         name,
         installed: Object.hasOwn(dependencies, name),
     }));
 };
+
+/**
+ * A copy of `plugins` with the Tailwind plugin moved to the end, as it
+ * requires. Everything else keeps its order.
+ */
+export const lastTailwind = (plugins: readonly string[]): string[] => [
+    ...plugins.filter((name) => name !== TAILWIND),
+    ...plugins.filter((name) => name === TAILWIND),
+];
 
 /** The offered plugins named in `answer`, in offer order. Ignores anything else. */
 export const pickPlugins = (
