@@ -1,5 +1,11 @@
 # @jakezneal/forge
 
+## 0.6.0
+
+### Minor Changes
+
+- b2ee6e5: `forge add prettier` offers `prettier-plugin-tailwindcss`, ticked, when the project uses Tailwind CSS, and always lists it last in `plugins`.
+
 ## 0.5.0
 
 ### Minor Changes
