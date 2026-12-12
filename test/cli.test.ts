@@ -992,7 +992,7 @@ describe('forge add shield', () => {
     const next =
         'Next: commit the new files, start a new session in your agent tool, then run /shield-init ($shield-init in Codex).';
     const already =
-        'shield is already set up (.agents/shield.manifest exists). To update it, run: npx @jakezneal/shield --here --update';
+        'shield is already set up (.agents/shield.manifest exists). To update it, run: forge update shield';
     const engineering = '# roles: architect developer reviewer tester';
 
     /** The manifest header lines shield wrote (`# tools:` and `# roles:`). */
@@ -1325,6 +1325,210 @@ describe('forge add shield', () => {
                     .filter((line) => line === '@AGENTS.md'),
             ).toHaveLength(1);
             expect(claudeCalls(claude)).toEqual([]);
+        },
+    );
+});
+
+describe('forge update', () => {
+    const update = (cwd: string, args: string[]) =>
+        run(cwd, ['update', ...args]);
+
+    /** A folder with only the given folders (no package.json). */
+    const folder = (folders: string[] = []): string => {
+        const cwd = tempDir();
+
+        for (const name of folders) {
+            mkdirSync(join(cwd, name), { recursive: true });
+        }
+
+        return cwd;
+    };
+
+    /** A folder with shield installed by `forge add shield --yes`. */
+    const installedFolder = (): string => {
+        const cwd = folder(['.claude']);
+
+        expect(run(cwd, ['add', 'shield', '--yes']).status).toBe(0);
+
+        return cwd;
+    };
+
+    /** Sets the version on the manifest's first line. */
+    const recordVersion = (cwd: string, version: string): void => {
+        const path = join(cwd, '.agents/shield.manifest');
+        const [, ...rest] = readFileSync(path, 'utf-8').split('\n');
+
+        writeFileSync(path, [`# shield ${version}`, ...rest].join('\n'));
+    };
+
+    posixOnly('forge --help lists the update command (AC1)', () => {
+        const { status, output } = run(tempDir(), ['--help']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('update');
+        expect(output).toContain(
+            'Update tools Forge set up earlier to the versions this Forge includes',
+        );
+    });
+
+    posixOnly('forge update --help lists --yes and no --force (AC1)', () => {
+        const { status, output } = update(tempDir(), ['--help']);
+
+        expect(status).toBe(0);
+        expect(output).toContain('--yes');
+        expect(output).not.toContain('--force');
+    });
+
+    posixOnly('an unknown tool exits 1 (AC2)', () => {
+        const cwd = tempDir();
+        const { status, output } = update(cwd, ['nope']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            'Unknown tool "nope". Available: prettier, oxlint, hola, primer, shield.',
+        );
+        expect(deepSnapshot(cwd)).toEqual({});
+    });
+
+    posixOnly('a tool Forge cannot update exits 1 (AC2)', () => {
+        const cwd = tempDir();
+        const { status, output } = update(cwd, ['prettier', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            "Forge can't update prettier yet. Tools Forge can update: shield.",
+        );
+        expect(deepSnapshot(cwd)).toEqual({});
+    });
+
+    posixOnly('shield not set up exits 1 and changes nothing (AC4)', () => {
+        const cwd = tempDir();
+        const { status, output } = update(cwd, ['shield', '--yes']);
+
+        expect(status).toBe(1);
+        expect(output).toContain(
+            "shield isn't set up here, so there's nothing to update. To set it up, run: forge add shield",
+        );
+        expect(deepSnapshot(cwd)).toEqual({});
+    });
+
+    posixOnly('no names and nothing set up exits 0 (AC3)', () => {
+        const cwd = tempDir();
+
+        for (const args of [[], ['--yes']]) {
+            const { status, output } = update(cwd, args);
+
+            expect(status).toBe(0);
+            expect(output).toContain(
+                "Nothing to update: Forge can update shield, and it isn't set up here.",
+            );
+        }
+
+        expect(deepSnapshot(cwd)).toEqual({});
+    });
+
+    posixOnly(
+        'a newer shield in the project exits 1 and changes nothing (AC7)',
+        () => {
+            const cwd = installedFolder();
+
+            recordVersion(cwd, '99.0.0');
+
+            const before = deepSnapshot(cwd);
+            const { status, output } = update(cwd, ['shield', '--yes']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                `This project has shield 99.0.0, newer than the shield ${installedShieldVersion} this Forge includes, so nothing was changed. Update Forge, then rerun: npx @jakezneal/forge@latest update shield`,
+            );
+            expect(deepSnapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly(
+        'updates an older install with --yes, then says it is up to date (AC9, AC12)',
+        () => {
+            const cwd = installedFolder();
+
+            recordVersion(cwd, '0.0.1');
+
+            const first = update(cwd, ['shield', '--yes']);
+
+            expect(first.status).toBe(0);
+            expect(first.output).toContain(
+                `Updated shield 0.0.1 to ${installedShieldVersion} (1 change)`,
+            );
+            expect(first.output).toContain(
+                'Next: review and commit the changes, then start a new session in your agent tool.',
+            );
+            expect(
+                readText(cwd, '.agents/shield.manifest').split('\n')[0],
+            ).toBe(`# shield ${installedShieldVersion}`);
+
+            const before = deepSnapshot(cwd);
+            const second = update(cwd, []);
+
+            expect(second.status).toBe(0);
+            expect(second.output).toContain(
+                `shield ${installedShieldVersion} is already up to date`,
+            );
+            expect(second.output).not.toContain('Next:');
+            expect(deepSnapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly(
+        'without --yes and without a terminal, exits 1 at the confirm and changes nothing',
+        () => {
+            const cwd = installedFolder();
+
+            recordVersion(cwd, '0.0.1');
+
+            const before = deepSnapshot(cwd);
+            const { status, output } = update(cwd, ['shield']);
+
+            expect(status).toBe(1);
+            expect(output).toContain(
+                'Forge needs a terminal to confirm changes. Pass --yes to apply them without asking.',
+            );
+            expect(deepSnapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly(
+        'with --yes, reports older memory logs but never moves them (AC27)',
+        () => {
+            const cwd = installedFolder();
+            const log =
+                '# Decisions\n\n### 01/12/2026: First choice\n\n- **Decision**: use the first\n\n### 02/12/2026: Second choice\n\n- **Decision**: use the second\n';
+
+            writeFileSync(join(cwd, '.memory/decisions.md'), log);
+
+            const before = deepSnapshot(cwd);
+            const { status, output } = update(cwd, ['shield', '--yes']);
+
+            expect(status).toBe(0);
+            expect(output).toContain(
+                `shield ${installedShieldVersion} is already up to date`,
+            );
+            expect(output).toContain(
+                "shield's older memory logs have 2 entries to move into .memory/records/. Forge moves them only after you confirm: rerun forge update shield without --yes.",
+            );
+            expect(readText(cwd, '.memory/decisions.md')).toBe(log);
+            expect(deepSnapshot(cwd)).toEqual(before);
+        },
+    );
+
+    posixOnly(
+        'forge add shield on an install points to forge update (AC5)',
+        () => {
+            const cwd = installedFolder();
+            const { status, output } = run(cwd, ['add', 'shield', '--yes']);
+
+            expect(status).toBe(0);
+            expect(output).toContain(
+                'shield is already set up (.agents/shield.manifest exists). To update it, run: forge update shield',
+            );
         },
     );
 });

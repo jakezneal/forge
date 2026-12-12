@@ -2,6 +2,7 @@
 import { readPackageVersion } from '@jakezneal/cli-kit';
 import { defineCommand, runMain } from 'citty';
 import { add } from './commands/add';
+import { update } from './commands/update';
 
 const main = defineCommand({
     meta: {
@@ -11,7 +12,7 @@ const main = defineCommand({
         ),
         description: 'Set up your usual tools and configs in any codebase',
     },
-    subCommands: { add },
+    subCommands: { add, update },
     // Bare `forge` runs `forge add`, flags included.
     default: 'add',
 });

@@ -1,8 +1,15 @@
+import { PROMPT_CANCELLED } from '@jakezneal/cli-kit';
 import { setUpStatus } from '../status';
 import type { Tool } from '../types';
 import { askGroups, askTools } from './ask';
-import { addShield, isShieldInstalled } from './index';
-import { describePlan, reportResult } from './report';
+import { addShield, isShieldInstalled, updateShield } from './index';
+import {
+    describeMemoryPlan,
+    describePlan,
+    describeUpdatePlan,
+    reportResult,
+    reportUpdateResult,
+} from './report';
 
 /**
  * `--force` has no effect: Forge never passes `--force` to shield, so shield
@@ -32,4 +39,41 @@ export const shieldTool: Tool = {
                 }),
             }),
         ),
+    update: {
+        isInstalled: isShieldInstalled,
+        run: async ({ cwd, confirm }) =>
+            reportUpdateResult(
+                await updateShield({
+                    cwd,
+                    // With --yes there is no `confirm`: Forge updates without
+                    // asking, and never moves the older memory logs.
+                    ...(confirm && {
+                        confirm: (plan) =>
+                            confirm({
+                                lines: describeUpdatePlan(plan),
+                                destructive: plan.destructive,
+                            }),
+                        // The update is already applied when this is asked,
+                        // so a cancel counts as No and the result still shows.
+                        confirmMigration: (plan) =>
+                            confirm({
+                                title: 'shield memory',
+                                question:
+                                    "Move shield's older memory logs into records?",
+                                lines: describeMemoryPlan(plan),
+                                destructive: plan.destructive,
+                            }).catch((error: unknown) => {
+                                if (
+                                    error instanceof Error &&
+                                    error.name === PROMPT_CANCELLED
+                                ) {
+                                    return false;
+                                }
+
+                                throw error;
+                            }),
+                    }),
+                }),
+            ),
+    },
 };

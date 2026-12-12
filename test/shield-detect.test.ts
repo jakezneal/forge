@@ -7,6 +7,8 @@ import {
     nodeAtLeast,
     nonFolders,
     nonFoldersOnPaths,
+    realFolder,
+    symlinkedFiles,
     symlinkedFolders,
     symlinkedFoldersOnPaths,
 } from '../src/tools/shield/detect';
@@ -606,6 +608,79 @@ describe('nonFoldersOnPaths (T1)', () => {
         nonFoldersOnPaths(cwd, ['.claude/skills/shield/SKILL.md']);
 
         expect(snapshot(cwd)).toEqual(before);
+    });
+});
+
+describe('symlinkedFiles (update AC13d)', () => {
+    posixOnly('names planned paths that are symlinks, dangling or not', () => {
+        const cwd = withAgents();
+        const outside = createProject({ manifest: false, lockfile: false });
+
+        writeFileSync(join(cwd, '.agents/plain.md'), 'x\n');
+        symlinkSync(
+            '/nonexistent/forge-test',
+            join(cwd, '.agents/dangling.md'),
+        );
+        symlinkSync(join(outside, 'package.json'), join(cwd, 'AGENTS.md'));
+        mkdirSync(join(cwd, '.agents/folder'));
+
+        const before = snapshot(cwd);
+
+        expect(
+            symlinkedFiles(cwd, [
+                'AGENTS.md',
+                '.agents/plain.md',
+                '.agents/dangling.md',
+                '.agents/folder',
+                '.agents/missing.md',
+                'AGENTS.md',
+            ]),
+        ).toEqual(['AGENTS.md', '.agents/dangling.md']);
+        expect(snapshot(cwd)).toEqual(before);
+    });
+
+    posixOnly('ignores paths outside the project', () => {
+        const cwd = withAgents();
+        const parent = join(cwd, '..');
+
+        expect(symlinkedFiles(join(cwd, '.agents'), ['../..', parent])).toEqual(
+            [],
+        );
+    });
+});
+
+describe('realFolder (update AC22)', () => {
+    test('tells a missing path, a folder and anything else apart', () => {
+        const cwd = withAgents();
+
+        writeFileSync(join(cwd, 'file'), 'x\n');
+
+        expect(realFolder(cwd, 'missing')).toBe('missing');
+        expect(realFolder(cwd, '.agents')).toBe('folder');
+        expect(realFolder(cwd, 'file')).toBe('other');
+    });
+
+    posixOnly('a symlink to a folder is not a real folder', () => {
+        const cwd = withAgents();
+
+        symlinkSync(join(cwd, '.agents'), join(cwd, 'link'));
+        symlinkSync('/nonexistent/forge-test', join(cwd, 'dangling'));
+
+        expect(realFolder(cwd, 'link')).toBe('other');
+        expect(realFolder(cwd, 'dangling')).toBe('other');
+    });
+
+    posixUser("a path Forge can't check is not a real folder", () => {
+        const cwd = withAgents();
+
+        mkdirSync(join(cwd, '.agents/inner'));
+        chmodSync(join(cwd, '.agents'), 0o000);
+
+        try {
+            expect(realFolder(cwd, '.agents/inner')).toBe('other');
+        } finally {
+            chmodSync(join(cwd, '.agents'), 0o755);
+        }
     });
 });
 

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ForgeError } from '../src/errors';
+import { spawnMemory } from '../src/tools/shield/memory';
 import { readShieldPackage, spawnShield } from '../src/tools/shield/run';
 import { cleanupProjects, createProject, tempDir } from './helpers/project';
 
@@ -14,7 +15,8 @@ const posixOnly = test.skipIf(process.platform === 'win32');
 
 /**
  * A stand-in for shield's bin. Reads stdin to the end, then prints
- * `{ argv0, args, cwd, interactive, passed, stdin }` as JSON on stdout.
+ * `{ argv0, args, cwd, interactive, maxBytes, passed, stdin }` as JSON on
+ * stdout.
  * `--stderr <text>` writes text to stderr; `--big <bytes>` writes that many
  * bytes to both streams instead; `--exit <code>` sets the exit code.
  */
@@ -35,6 +37,7 @@ if (big) {
         args,
         cwd: process.cwd(),
         interactive: process.env.SHIELD_INTERACTIVE ?? null,
+        maxBytes: process.env.SHIELD_MEMORY_MAX_BYTES ?? null,
         passed: process.env.FORGE_SHIELD_TEST ?? null,
         stdin,
     }));
@@ -57,6 +60,7 @@ interface Echo {
     args: string[];
     cwd: string;
     interactive: string | null;
+    maxBytes: string | null;
     passed: string | null;
     stdin: string;
 }
@@ -105,6 +109,47 @@ describe('spawnShield (AC10)', () => {
             expect(echo.interactive).toBeNull();
             expect(echo.passed).toBe('kept');
             expect(process.env.SHIELD_INTERACTIVE).toBe('1');
+        },
+    );
+
+    posixOnly(
+        "removes SHIELD_MEMORY_MAX_BYTES, which changes the memory script's output",
+        async () => {
+            vi.stubEnv('SHIELD_MEMORY_MAX_BYTES', '200');
+
+            const result = await spawnShield(fakeBin(), [], createProject());
+
+            expect((JSON.parse(result.stdout) as Echo).maxBytes).toBeNull();
+            expect(process.env.SHIELD_MEMORY_MAX_BYTES).toBe('200');
+        },
+    );
+
+    posixOnly(
+        "sets the variables it is given, over the user's own",
+        async () => {
+            vi.stubEnv('SHIELD_MEMORY_MAX_BYTES', '200');
+
+            const result = await spawnShield(fakeBin(), [], createProject(), {
+                SHIELD_MEMORY_MAX_BYTES: '5000',
+            });
+
+            expect((JSON.parse(result.stdout) as Echo).maxBytes).toBe('5000');
+            expect(process.env.SHIELD_MEMORY_MAX_BYTES).toBe('200');
+        },
+    );
+
+    posixOnly(
+        "spawnMemory raises the memory script's output cap to 1,000,000 bytes, below Forge's 1 MiB",
+        async () => {
+            vi.stubEnv('SHIELD_MEMORY_MAX_BYTES', '200');
+            vi.stubEnv('SHIELD_INTERACTIVE', '1');
+
+            const result = await spawnMemory(fakeBin(), [], createProject());
+            const echo = JSON.parse(result.stdout) as Echo;
+
+            expect(echo.maxBytes).toBe('1000000');
+            expect(Number(echo.maxBytes)).toBeLessThan(1024 * 1024);
+            expect(echo.interactive).toBeNull();
         },
     );
 

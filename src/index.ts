@@ -39,7 +39,7 @@ export type {
     PrimerSettings,
     PrimerSkillOffer,
 } from './tools/primer';
-export { addShield } from './tools/shield';
+export { addShield, updateShield } from './tools/shield';
 export type {
     AddShieldOptions,
     AddShieldResult,
@@ -48,7 +48,13 @@ export type {
     ChooseShieldTools,
     ShieldChange,
     ShieldGroup,
+    ShieldMemoryLog,
+    ShieldMemoryPlan,
+    ShieldMemoryResult,
     ShieldPlan,
     ShieldRunner,
     ShieldRunResult,
+    ShieldUpdatePlan,
+    UpdateShieldOptions,
+    UpdateShieldResult,
 } from './tools/shield';

@@ -5,7 +5,7 @@ export const MANIFEST_FILE = '.agents/shield.manifest';
 
 /**
  * The oldest Node.js the pinned `@jakezneal/shield` runs on: its
- * `engines.node` minimum (`>=22.18` in 0.28.0), without the `>=` and with
+ * `engines.node` minimum (`>=22.18` in 0.31.1), without the `>=` and with
  * the patch filled in. A contract test keeps the two equal.
  */
 export const SHIELD_MIN_NODE = '22.18.0';
@@ -39,7 +39,27 @@ export const DEFAULT_GROUPS: readonly { id: string; name: string }[] = [
     { id: 'engineering', name: 'Engineering' },
 ];
 
-export const UPDATE_COMMAND = 'npx @jakezneal/shield --here --update';
+/** How to update shield with Forge. */
+export const UPDATE_COMMAND = 'forge update shield';
+
+/** How to set shield up with Forge. */
+export const ADD_COMMAND = 'forge add shield';
+
+/**
+ * shield's memory script, relative to the project root and to the
+ * `@jakezneal/shield` package. shield installs it only for roles that read
+ * memory records.
+ */
+export const MEMORY_SCRIPT = '.agents/scripts/shield-memory.mjs';
+
+/** The older memory logs shield's `migrate` moves into records. */
+export const MEMORY_LOGS = [
+    '.memory/decisions.md',
+    '.memory/pitfalls.md',
+] as const;
+
+/** The folder shield's memory records live in. */
+export const MEMORY_RECORDS = '.memory/records';
 
 /** How to run shield with `--force`, which Forge never passes. */
 export const FORCE_COMMAND = 'npx @jakezneal/shield --here --force';

@@ -1,11 +1,15 @@
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ForgeError } from '../src/errors';
+import { memoryScriptPath } from '../src/tools/shield/memory';
 import {
     loadShieldCatalogue,
     resolveShieldBin,
     runShield,
     shieldVersion,
 } from '../src/tools/shield/run';
+import { cleanupProjects, tempDir } from './helpers/project';
 
 // Forge finds shield through `createRequire(import.meta.url).resolve`, so
 // replacing `node:module` lets a test make that lookup fail or point at a
@@ -19,6 +23,7 @@ vi.mock('node:module', async (importOriginal) => ({
 
 afterEach(() => {
     vi.resetAllMocks();
+    cleanupProjects();
 });
 
 const PACKAGE_BROKEN = new ForgeError(
@@ -68,5 +73,54 @@ describe('shield cannot be found (R6)', () => {
         await expect(loadShieldCatalogue()).rejects.toThrow(
             CATALOGUE_UNREADABLE,
         );
+    });
+});
+
+describe("Forge's copy of shield's memory script (update AC21)", () => {
+    /** A stand-in package folder, with the script made by `make`. */
+    const shieldPackage = (make?: (path: string) => void): string => {
+        const root = tempDir('forge-shield-package-');
+
+        writeFileSync(join(root, 'package.json'), '{}');
+        mkdirSync(join(root, '.agents/scripts'), { recursive: true });
+        make?.(join(root, '.agents/scripts/shield-memory.mjs'));
+        resolve.mockReturnValue(join(root, 'package.json'));
+
+        return root;
+    };
+
+    test("is the script in shield's package folder", () => {
+        const root = shieldPackage((path) => writeFileSync(path, '// x\n'));
+
+        expect(memoryScriptPath()).toBe(
+            join(root, '.agents/scripts/shield-memory.mjs'),
+        );
+        expect(resolve).toHaveBeenCalledWith('@jakezneal/shield/package.json');
+    });
+
+    test('is undefined when the script is missing or a folder', () => {
+        shieldPackage();
+        expect(memoryScriptPath()).toBeUndefined();
+
+        shieldPackage((path) => mkdirSync(path));
+        expect(memoryScriptPath()).toBeUndefined();
+    });
+
+    test.skipIf(process.platform === 'win32')(
+        'is undefined when the script is a symlink',
+        () => {
+            const outside = join(tempDir(), 'elsewhere.mjs');
+
+            writeFileSync(outside, '// elsewhere\n');
+            shieldPackage((path) => symlinkSync(outside, path));
+
+            expect(memoryScriptPath()).toBeUndefined();
+        },
+    );
+
+    test("is undefined when shield's package won't resolve", () => {
+        resolve.mockImplementation(notFound);
+
+        expect(memoryScriptPath()).toBeUndefined();
     });
 });

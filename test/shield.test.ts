@@ -34,7 +34,7 @@ const VERSION = '0.27.0';
 const NEXT =
     'Next: commit the new files, start a new session in your agent tool, then run /shield-init ($shield-init in Codex).';
 const ALREADY =
-    'shield is already set up (.agents/shield.manifest exists). To update it, run: npx @jakezneal/shield --here --update';
+    'shield is already set up (.agents/shield.manifest exists). To update it, run: forge update shield';
 const FORBIDDEN = ['--force', '--update', '--uninstall', '--add-roles'];
 const FORCE_ADVICE =
     'Forge never passes --force to shield. To let shield back up and replace them, run: npx @jakezneal/shield --here --force';
