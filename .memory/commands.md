@@ -78,4 +78,7 @@ node dist/cli.mjs            # verified 07/12/2026; runs the built CLI after pnp
 - Log a child process's arguments, cwd, shell, stdio and env from the built CLI with a `node --import` preload that wraps `child_process.spawn` and calls `module.syncBuiltinESMExports()` (verified 10/12/2026). In an `expect` pseudo-terminal run, export `NODE_OPTIONS="--import=file://<preload.mjs>"` (and the preload's log path) before `expect` instead.
 - Drive `addShield` with the real shield and a scripted `confirm`: `pnpm build`, then a scratch script importing `<checkout>/dist/index.mjs` (verified 10/12/2026).
 - Test a package that won't resolve with `vi.mock('node:module')` so `createRequire` returns a mocked `resolve` (`test/shield-resolve.test.ts`, verified 10/12/2026).
+- A real old shield install (network needed): `pnpm dlx @jakezneal/shield@0.28.0 --project <scratch> --roles engineering --tools claude` (verified 12/12/2026). Never run `forge update shield` on the Forge checkout itself.
+- clack 1.x confirms submit on `y` or `n` alone; in `expect`, sending `y` then `\r` leaks the Enter into the next prompt (verified 12/12/2026).
+- `pnpm test` ran 1703 tests in 59 files, and `pnpm pack --dry-run` lists 102 files (verified 12/12/2026).
 - Pseudo-terminal `forge add shield`: match `◆  Which shield roles should Forge install?`, `◆  Which agent tools should shield set up?` and `◆  Set up shield?`; for design only, space, down (`\033[B`), space, Enter (verified 10/12/2026).

@@ -66,24 +66,29 @@ const CONTROL =
     /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /** Text safe to print: no escape sequences, controls (but `\n`) or bidi marks. */
-const stripControl = (text: string): string =>
+export const stripControl = (text: string): string =>
     text.replace(ANSI, '').replace(CONTROL, '');
 
 /**
  * Starts `bin` with Forge's own Node in `cwd`, without a shell and with no
- * stdin, so shield never prompts. `SHIELD_INTERACTIVE` is removed from its
- * environment. Keeps the first 1 MiB of stdout and of stderr and reads and
- * drops the rest, so shield never blocks on a full pipe.
+ * stdin, so shield never prompts. `SHIELD_INTERACTIVE` and
+ * `SHIELD_MEMORY_MAX_BYTES` (which changes how much shield's memory script
+ * prints) are removed from its environment, then the variables in `set` are
+ * added. Keeps the first 1 MiB of stdout and of stderr and reads and drops
+ * the rest, so shield never blocks on a full pipe.
  */
 export const spawnShield = (
     bin: string,
     args: string[],
     cwd: string,
+    set: Record<string, string> = {},
 ): Promise<ShieldRunResult> =>
     new Promise((resolvePromise, reject) => {
         const env = { ...process.env };
 
         delete env.SHIELD_INTERACTIVE;
+        delete env.SHIELD_MEMORY_MAX_BYTES;
+        Object.assign(env, set);
 
         const child = spawn(process.execPath, [bin, ...args], {
             cwd,
@@ -339,6 +344,88 @@ export const parseDryRun = (
     }
 
     return { changes, notes, count: Number(summary[1]) };
+};
+
+export interface ShieldUpdateDryRun {
+    /** The changes shield counted, except edited files it keeps. */
+    changes: ShieldChange[];
+    /**
+     * Edited files shield keeps, writing its new version beside each as
+     * `<path>.shield-new`.
+     */
+    kept: string[];
+    /** `note` lines, and notices shield doesn't count (such as other `kept` lines). */
+    notes: string[];
+    /** The count from shield's last line. */
+    count: number;
+}
+
+/** The detail shield gives an edited file it keeps, before the copy's path. */
+const KEPT_EDIT = 'you edited it; new version in ';
+
+/** Labels shield prints without counting a change. */
+const NOTICES = new Set(['note', 'skipped']);
+
+/**
+ * Reads shield's `--update --dry-run` stdout. Uses the same last-line rules
+ * as `parseDryRun`: `'up-to-date'` for `Already up to date.`, the summary's
+ * count, or undefined. Each indented line is a label, a path (its first
+ * word) and an optional detail in brackets. `kept` lines for files you
+ * edited become `kept`; other `kept`, `skipped` and `note` lines become
+ * notes; every other label is a change, kept as it is so a new label still
+ * shows. Control characters are removed.
+ */
+export const parseUpdateDryRun = (
+    stdout: string,
+): ShieldUpdateDryRun | 'up-to-date' | undefined => {
+    const lines = stdout.split('\n').map((line) => line.replace(/\r$/, ''));
+    const last = lines
+        .filter((line) => line.trim() !== '')
+        .at(-1)
+        ?.trimEnd();
+
+    if (last === UP_TO_DATE) {
+        return 'up-to-date';
+    }
+
+    const summary = last === undefined ? null : SUMMARY.exec(last);
+
+    if (!summary) {
+        return undefined;
+    }
+
+    const changes: ShieldChange[] = [];
+    const kept: string[] = [];
+    const notes: string[] = [];
+
+    for (const line of lines) {
+        const match = CHANGE.exec(line);
+
+        if (!match) {
+            continue;
+        }
+
+        const label = stripControl(match[1] ?? '');
+        const text = stripControl(match[2] ?? '').trim();
+        const path = text.split(/\s+/)[0] ?? '';
+        const detail = /^\((.*)\)$/.exec(text.slice(path.length).trim())?.[1];
+
+        if (label === '' || text === '') {
+            continue;
+        }
+
+        if (label === 'note') {
+            notes.push(text);
+        } else if (label === 'kept' && detail?.startsWith(KEPT_EDIT)) {
+            kept.push(path);
+        } else if (label === 'kept' || NOTICES.has(label)) {
+            notes.push(`${label} ${text}`);
+        } else {
+            changes.push({ label, path });
+        }
+    }
+
+    return { changes, kept, notes, count: Number(summary[1]) };
 };
 
 const WARNING = 'warning:';

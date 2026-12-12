@@ -1,17 +1,10 @@
 import { log } from '@clack/prompts';
-import {
-    confirm,
-    PROMPT_CANCELLED,
-    PROMPT_NEEDS_TERMINAL,
-    promptScope,
-} from '@jakezneal/cli-kit';
+import { confirm, promptScope } from '@jakezneal/cli-kit';
 import { defineCommand } from 'citty';
 import { readManifest } from '../project/package-json';
-import { toolNames, tools, type Tool, type ToolMessage } from '../tools';
+import { toolNames, tools, type Tool } from '../tools';
 import { pickTools } from './pick';
-
-const WITHOUT_TERMINAL =
-    'Forge needs a terminal to confirm changes. Pass --yes to apply them without asking.';
+import { fail, isPromptError, report, WITHOUT_TERMINAL } from './shared';
 
 const NAME_TOOLS =
     'Name the tools to set up with --yes, for example: forge add prettier oxlint --yes';
@@ -19,21 +12,6 @@ const NAME_TOOLS =
 /** Tools Forge no longer sets up, and what to say instead. */
 const REPLACED: Record<string, string> = {
     eslint: 'Forge sets up oxlint instead of ESLint now.',
-};
-
-const report = (messages: ToolMessage[]): void => {
-    for (const { level, text } of messages) {
-        log[level](text);
-    }
-};
-
-const isPromptError = (error: unknown): boolean =>
-    error instanceof Error &&
-    (error.name === PROMPT_CANCELLED || error.name === PROMPT_NEEDS_TERMINAL);
-
-const fail = (error: unknown): void => {
-    process.exitCode = 1;
-    log.error(error instanceof Error ? error.message : String(error));
 };
 
 /**

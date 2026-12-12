@@ -283,6 +283,34 @@ Traps future agents and people should avoid. Newest first.
 - **How to avoid it**: Forge refuses, with nothing changed, when `.agents`, `.memory`, `.skills`, a chosen tool's folder (`nonFolders`) or any part before the last of a planned path (`nonFoldersOnPaths`, after the dry run) exists but isn't a folder. Exception (R13, open): `.agents` as a file makes `isShieldInstalled` report installed (`lstat` gives ENOTDIR), so Forge says "already set up" and the suggested `--update` fails with "shield isn't installed". Still worth reporting to shield so its dry run checks folder types.
 - **How to check**: `echo x > .codex`, then `forge add shield --yes` in an empty folder must exit 1 naming `.codex`, with only `.codex` left.
 
+### 12/12/2026: shield's `--update` downgrades and has its own dry-run line format
+
+- **Symptom**: An older Forge turns a newer shield install back into its bundled version, or the symlink checks look at the wrong paths.
+- **Cause**: shield 0.28.0 to 0.31.1's `--update` doesn't compare versions (0.31.1 printed `Updating shield 0.32.0 to 0.31.1`), and an empty recorded version prints `Updating shield  to …`. In update dry runs, `kept` and `removed` lines carry a bracketed detail after the path, and some `kept` lines and every `skipped` line are notices shield doesn't count.
+- **How to avoid it**: Compare the manifest's `# shield <version>` with the bundled version before any process starts (`updateShield`). Parse with `parseUpdateDryRun` (path = first token), never `parseDryRun`.
+- **How to check**: `pnpm vitest run test/shield-update-parse.test.ts test/shield-contract.test.ts`.
+
+### 12/12/2026: shield 0.31.1's memory `migrate` cuts its output and deletes blank logs
+
+- **Symptom**: Forge's memory plan leaves out a log the write then moves and deletes, or calls a deleted log kept.
+- **Cause**: `shield-memory.mjs` caps `migrate` and `migrate --write` output at 25,000 bytes (`MAX_LIST`, `… N more lines`), at about 100 entries, yet processes every log. `SHIELD_MEMORY_MAX_BYTES` raises or lowers the cap (it also sets `MAX_RECORD`, used only by `get`). Even at 1,000,000 a log of a few thousand entries is cut. `--write` also deletes a template-only or empty log whenever it runs, and 0.28.0 seeds blank `decisions.md` and `pitfalls.md`. The dry run doesn't check that `.memory/records` is a real folder; only `--write` refuses it (exit 1).
+- **How to avoid it**: Forge spawns the memory script with `SHIELD_MEMORY_MAX_BYTES=1000000` (`spawnMemory`), skips the move when a cut hides an existing log, names logs that will be deleted, checks `.memory/records` itself, and reads each log's fate with `lstat` after the write.
+- **How to check**: The contract test "logs whose plan is over 25 KB are shown and moved in full".
+
+### 12/12/2026: A prompt after an applied change must catch cancel
+
+- **Symptom**: Esc or Ctrl+C at a question asked after changes were made prints only `Cancelled` (exit 0), and the result of those changes is lost.
+- **Cause**: cli-kit's `promptScope` handles `PROMPT_CANCELLED` by printing `Cancelled`. In @clack/core 1.6.0, Esc at a confirm also flips the shown value before cancelling, so the cancelled line shows the other answer. Ctrl+C doesn't flip it.
+- **How to avoid it**: Catch `PROMPT_CANCELLED` in any prompt asked after a change and treat it as No (the shield memory question in `src/tools/shield/tool.ts`).
+- **How to check**: An `expect` run of `forge update shield` with Ctrl+C at `◆  Move shield's older memory logs into records?` still prints the update result.
+
+### 12/12/2026: Small test traps
+
+- **Symptom**: Lint warnings or garbled test files after writing new tests.
+- **Cause**: oxlint flags an empty arrow function (`() => {}`). The Write tool can put a literal U+202E into new files.
+- **How to avoid it**: Put a comment inside empty arrow functions. Run the Node control and bidi scan after creating files.
+- **How to check**: `env -u AI_AGENT -u CLAUDECODE pnpm lint`, and the BOM and bidi scan.
+
 ## Template
 
 ### DD/MM/YYYY: Pitfall title

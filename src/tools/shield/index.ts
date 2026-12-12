@@ -127,6 +127,17 @@ export const addShield = async ({
 };
 
 export { isShieldInstalled } from './detect';
+export { planShieldUpdate, updateShield } from './update';
+export type {
+    ShieldUpdatePlan,
+    UpdateShieldOptions,
+    UpdateShieldResult,
+} from './update';
+export type {
+    ShieldMemoryLog,
+    ShieldMemoryPlan,
+    ShieldMemoryResult,
+} from './memory';
 export type { AgentTool } from './package';
 export type { ChooseShieldGroups, ChooseShieldTools, ShieldPlan } from './plan';
 export type {

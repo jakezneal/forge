@@ -9,7 +9,7 @@ import {
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { runInstall } from '../src/project/install';
-import { tools } from '../src/tools';
+import { tools, updatableToolNames } from '../src/tools';
 import { addHola, isHolaSetUp } from '../src/tools/hola';
 import { addOxlint, isOxlintSetUp } from '../src/tools/oxlint';
 import { addPrettier, isPrettierSetUp } from '../src/tools/prettier';
@@ -475,5 +475,39 @@ describe('shield status (AC15)', () => {
         });
 
         await expect(statusOf(shield, cwd)).resolves.toEqual(setUp);
+    });
+});
+
+describe('forge update (update AC3)', () => {
+    test('only shield can be updated', () => {
+        expect(updatableToolNames).toEqual(['shield']);
+
+        for (const name of ['prettier', 'oxlint', 'hola', 'primer']) {
+            expect(tools[name]?.update).toBeUndefined();
+        }
+    });
+
+    test('shield.update.isInstalled is read-only and starts no process', async () => {
+        const isInstalled = tools.shield?.update?.isInstalled;
+        const empty = createProject();
+        const cwd = createProject();
+
+        mkdirSync(join(cwd, '.agents'));
+        writeFileSync(
+            join(cwd, '.agents/shield.manifest'),
+            '# shield 0.28.0\n',
+        );
+
+        const before = [snapshot(empty), snapshot(cwd)];
+
+        vi.clearAllMocks();
+
+        expect(await isInstalled?.(empty)).toBe(false);
+        expect(await isInstalled?.(cwd)).toBe(true);
+        expect([snapshot(empty), snapshot(cwd)]).toEqual(before);
+
+        for (const call of processCalls()) {
+            expect(call).not.toHaveBeenCalled();
+        }
     });
 });

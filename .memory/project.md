@@ -4,7 +4,7 @@
 
 `forge` is a CLI and library that sets up the maintainer's frequently used tools and configs in any codebase, such as agent instructions (AGENTS.md), skills and tool configuration. It is published to npm as a public scoped package with a `forge` binary. Its users are the maintainer and anyone who installs the package to scaffold their own projects.
 
-Status (11/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier plugin multi-select (with the Tailwind plugin when detected), oxlint (replacing ESLint), Forge's own tooling, Primer 0.3.0 with skills, the all-in-one picker and `forge add shield` (shield 0.28.0) are built. Next: agent merging of hand-written configs.
+Status (12/12/2026): runs 1 to 4 (Prettier, ESLint, Hola, Primer), the Prettier plugin multi-select (with the Tailwind plugin when detected), oxlint (replacing ESLint), Forge's own tooling, Primer 0.3.0 with skills, the all-in-one picker, `forge add shield` and `forge update shield` with the memory migration offer (shield 0.31.1) are built. Later, to discuss: Primer skill updates and package-manager upgrades in `forge update`. Next: agent merging of hand-written configs.
 
 ## Stack
 
@@ -46,7 +46,8 @@ The intended architecture, based on `package.json`. None of these files exist ye
 - `src/tools/primer/`: the Primer tool (Primer 0.3.0 rendered in a temp folder with stand-in files and a detection check; `skills.ts` writes chosen skills into `.claude/skills/<name>/`; context gathered by Claude Code or questions; AGENTS.md merge with diff and lost-lines review)
 - `src/tools/prettier/plugins.ts`, `ask.ts`: the Prettier plugin offer (packagejson, sort-imports, Tailwind when detected), mention detection, pick, and the multi-select
 - `src/tools/hola/`: the Hola tool: config detection over Hola's 40 c12 lookup paths (`detect.ts`), Forge-asked questions (`ask.ts`), path and prefix validation (`settings.ts`), exclusive-create `.hola.config.js` (`render.ts`)
-- `src/tools/shield/`: the shield tool: resolves and spawns `@jakezneal/shield`'s bin (`run.ts`), reads its catalogue, parses its `--dry-run` output into a plan (`plan.ts`), detects agent tools and symlinked folders (`detect.ts`); `test/shield-contract.test.ts` runs against the installed package
+- `src/tools/shield/`: the shield tool: resolves and spawns `@jakezneal/shield`'s bin (`run.ts`), reads its catalogue, parses its `--dry-run` output into a plan (`plan.ts`), detects agent tools and symlinked folders (`detect.ts`); reads the manifest header (`manifest.ts`), updates an install (`update.ts`) and offers the memory migration (`memory.ts`); `test/shield-contract.test.ts` runs against the installed package
+- `src/commands/`: the CLI commands, `add.ts` and `update.ts`, sharing `shared.ts`
 - `test/`: Vitest tests on temporary fixture projects; `test/helpers/project.ts` is the fixture helper
 - `vitest.config.ts`: includes `test/**/*.test.ts`
 - `pnpm-workspace.yaml`: pnpm settings, including `minimumReleaseAgeExclude`

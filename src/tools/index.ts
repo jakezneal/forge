@@ -22,9 +22,16 @@ export const tools: Record<string, Tool> = {
 
 export const toolNames = Object.keys(tools);
 
+/** The tools `forge update` can update, in registry order. */
+export const updatableToolNames = toolNames.filter(
+    (name) => tools[name]?.update !== undefined,
+);
+
 export type {
     Tool,
     ToolMessage,
     ToolPlanSummary,
     ToolRunOptions,
+    ToolUpdateOptions,
+    ToolUpdater,
 } from './types';

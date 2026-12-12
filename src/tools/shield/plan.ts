@@ -9,12 +9,14 @@ import {
     symlinkedFoldersOnPaths,
 } from './detect';
 import {
+    ADD_COMMAND,
     AGENT_TOOL_FOLDERS,
     AGENT_TOOLS,
     DEFAULT_GROUPS,
     FORCE_COMMAND,
     SHIELD_FOLDERS,
     SHIELD_MIN_NODE,
+    UPDATE_COMMAND,
     type AgentTool,
 } from './package';
 import {
@@ -82,8 +84,26 @@ const FORCE_ADVICE = `Forge never passes --force to shield. To let shield back u
 export const forceAdvice = (reason: string): string =>
     reason.includes('--force') ? `\n${FORCE_ADVICE}` : '';
 
+/** How a refusal names what Forge was doing, and the command to rerun. */
+export interface RefusalWording {
+    verb: 'set up' | 'update';
+    command: typeof ADD_COMMAND | typeof UPDATE_COMMAND;
+}
+
+/** The wording for `forge add shield`. */
+export const SET_UP_WORDING: RefusalWording = {
+    verb: 'set up',
+    command: ADD_COMMAND,
+};
+
+/** The wording for `forge update shield`. */
+export const UPDATE_WORDING: RefusalWording = {
+    verb: 'update',
+    command: UPDATE_COMMAND,
+};
+
 /** `a`, `a and b`, or `a, b and c`. */
-const listNames = (names: string[]): string =>
+export const listNames = (names: string[]): string =>
     names.length === 1
         ? (names[0] ?? '')
         : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`;
@@ -93,7 +113,10 @@ const listNames = (names: string[]): string =>
  * would follow them and write wherever they point, outside the project
  * perhaps. Throws `ForgeError` naming each one; changes nothing.
  */
-const refuseSymlinks = (links: string[]): void => {
+export const refuseSymlinks = (
+    links: string[],
+    { verb, command }: RefusalWording = SET_UP_WORDING,
+): void => {
     if (links.length === 0) {
         return;
     }
@@ -101,7 +124,7 @@ const refuseSymlinks = (links: string[]): void => {
     const one = links.length === 1;
 
     throw new ForgeError(
-        `Forge won't set up shield through a symlink, and nothing was changed: ${listNames(links)} ${one ? 'is a symlink' : 'are symlinks'}, and shield would write into whatever ${one ? 'it points' : 'they point'} to. Make ${one ? 'it a real folder' : 'them real folders'}, then rerun forge add shield.`,
+        `Forge won't ${verb} shield through a symlink, and nothing was changed: ${listNames(links)} ${one ? 'is a symlink' : 'are symlinks'}, and shield would write into whatever ${one ? 'it points' : 'they point'} to. Make ${one ? 'it a real folder' : 'them real folders'}, then rerun ${command}.`,
     );
 };
 
@@ -111,7 +134,10 @@ const refuseSymlinks = (links: string[]): void => {
  * them, and its real run would fail part-way. Throws `ForgeError` naming
  * each one; changes nothing.
  */
-const refuseNonFolders = (names: string[]): void => {
+export const refuseNonFolders = (
+    names: string[],
+    { verb, command }: RefusalWording = SET_UP_WORDING,
+): void => {
     if (names.length === 0) {
         return;
     }
@@ -119,7 +145,7 @@ const refuseNonFolders = (names: string[]): void => {
     const one = names.length === 1;
 
     throw new ForgeError(
-        `Forge can't set up shield, and nothing was changed: ${listNames(names)} ${one ? "should be a folder, but it isn't" : "should be folders, but they aren't"}, and shield writes files inside ${one ? 'it' : 'them'}. Move ${one ? 'it' : 'them'} aside, then rerun forge add shield.`,
+        `Forge can't ${verb} shield, and nothing was changed: ${listNames(names)} ${one ? "should be a folder, but it isn't" : "should be folders, but they aren't"}, and shield writes files inside ${one ? 'it' : 'them'}. Move ${one ? 'it' : 'them'} aside, then rerun ${command}.`,
     );
 };
 
@@ -127,18 +153,32 @@ const refuseNonFolders = (names: string[]): void => {
  * Stops if any of `names` in `cwd` is a symlink (first) or exists but isn't
  * a folder. Changes nothing.
  */
-const refuseFolders = (cwd: string, names: string[]): void => {
-    refuseSymlinks(symlinkedFolders(cwd, names));
-    refuseNonFolders(nonFolders(cwd, names));
+export const refuseFolders = (
+    cwd: string,
+    names: string[],
+    wording: RefusalWording = SET_UP_WORDING,
+): void => {
+    refuseSymlinks(symlinkedFolders(cwd, names), wording);
+    refuseNonFolders(nonFolders(cwd, names), wording);
+};
+
+/** Stops when Node `nodeVersion` is older than shield needs. */
+export const refuseOldNode = (nodeVersion: string): void => {
+    if (!nodeAtLeast(nodeVersion, SHIELD_MIN_NODE)) {
+        throw new ForgeError(
+            `shield needs Node.js ${SHIELD_MIN_NODE} or later; this is Node ${nodeVersion}.`,
+        );
+    }
 };
 
 /** The folders of the given agent tools, such as `.claude`. */
-const toolFolders = (tools: readonly AgentTool[]): string[] =>
+export const toolFolders = (tools: readonly AgentTool[]): string[] =>
     tools.map((tool) => AGENT_TOOL_FOLDERS[tool]);
 
 /**
- * shield's arguments. Forge never passes `--force`, `--update`,
- * `--uninstall` or `--add-roles`.
+ * shield's arguments for an install. Forge never passes `--force`,
+ * `--uninstall` or `--add-roles`, and `addShield` never passes `--update`
+ * (`updateShield` builds its own arguments).
  */
 export const shieldArgs = (
     cwd: string,
@@ -220,11 +260,7 @@ export const planShield = async (
         return { kind: 'already' };
     }
 
-    if (!nodeAtLeast(nodeVersion, SHIELD_MIN_NODE)) {
-        throw new ForgeError(
-            `shield needs Node.js ${SHIELD_MIN_NODE} or later; this is Node ${nodeVersion}.`,
-        );
-    }
+    refuseOldNode(nodeVersion);
 
     const detected = detectAgentTools(cwd);
 

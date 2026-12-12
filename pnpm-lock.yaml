@@ -195,8 +195,8 @@ importers:
         specifier: ^0.3.0
         version: 0.3.0
       '@jakezneal/shield':
-        specifier: ^0.28.0
-        version: 0.28.0
+        specifier: ^0.31.1
+        version: 0.31.1
       citty:
         specifier: ^0.2.2
         version: 0.2.2
@@ -385,8 +385,8 @@ packages:
     engines: {node: '>=22.13.0'}
     hasBin: true
 
-  '@jakezneal/shield@0.28.0':
-    resolution: {integrity: sha512-RL9bsLsm7AnAaRGpQVc0S0b5PnK+dULN6n87biWwR5OjzxiClLKFS49J7nQfFbGwoW+E7merOmI28BaYan4S5Q==}
+  '@jakezneal/shield@0.31.1':
+    resolution: {integrity: sha512-mMKNKSU7Zxp1/yj6gn+mzAzTGgd4435eZV43VX2idSgTSy/QfGt2w7w7nvoj2YxObfEZVJ68QdE5xn9HeQ6Qvw==}
     engines: {node: '>=22.18'}
     hasBin: true
 
@@ -873,6 +873,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -1530,7 +1531,7 @@ snapshots:
       '@jakezneal/cli-kit': 0.1.0
       citty: 0.2.2
 
-  '@jakezneal/shield@0.28.0':
+  '@jakezneal/shield@0.31.1':
     dependencies:
       zod: 4.6.7
 
