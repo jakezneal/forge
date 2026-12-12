@@ -145,6 +145,56 @@ export const nonFolders = (cwd: string, names: readonly string[]): string[] =>
         }
     });
 
+/** True when `path` (relative to `cwd`) resolves inside `cwd`, as `inTheWay` checks. */
+const isInside = (cwd: string, path: string): boolean => {
+    const inside = relative(cwd, resolve(cwd, path));
+
+    return !(
+        inside === '' ||
+        inside === '..' ||
+        inside.startsWith(`..${sep}`) ||
+        isAbsolute(inside)
+    );
+};
+
+/**
+ * The paths in `paths` (relative to `cwd`) that are themselves symlinks,
+ * dangling or not, in the order given and each once. Never follows a link
+ * at the end of a path. Missing paths, paths Forge can't check and paths
+ * outside `cwd` are skipped.
+ */
+export const symlinkedFiles = (
+    cwd: string,
+    paths: readonly string[],
+): string[] =>
+    [...new Set(paths)].filter((path) => {
+        if (!isInside(cwd, path)) {
+            return false;
+        }
+
+        try {
+            return lstatSync(resolve(cwd, path)).isSymbolicLink();
+        } catch {
+            return false;
+        }
+    });
+
+/**
+ * What is at `name` in `cwd`, without following a link: `'missing'` when
+ * nothing is, `'folder'` for a real folder, and `'other'` for anything else,
+ * a symlink included, or when Forge can't tell.
+ */
+export const realFolder = (
+    cwd: string,
+    name: string,
+): 'missing' | 'folder' | 'other' => {
+    try {
+        return lstatSync(join(cwd, name)).isDirectory() ? 'folder' : 'other';
+    } catch (error) {
+        return isMissing(error) ? 'missing' : 'other';
+    }
+};
+
 /** What stands in the way on the paths shield plans to write. */
 interface InTheWay {
     /** Folders on the way that are symlinks, dangling or not. */
